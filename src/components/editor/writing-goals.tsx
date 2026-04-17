@@ -147,10 +147,10 @@ export default function WritingGoals() {
           <XIcon className="h-3 w-3" />
         </button>
 
-        <div className="flex items-start gap-3">
+        <div className="flex items-center gap-3">
           {/* Circular progress */}
           <div className="relative shrink-0">
-            <svg width="80" height="80" viewBox="0 0 80 80" className="-rotate-90">
+            <svg width="72" height="72" viewBox="0 0 80 80" className="-rotate-90">
               <circle
                 cx="40"
                 cy="40"
@@ -177,15 +177,15 @@ export default function WritingGoals() {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg font-bold leading-none">{progress}%</span>
-              <span className="text-[9px] text-muted-foreground mt-0.5">
+              <span className="text-base font-bold leading-none">{progress}%</span>
+              <span className="text-[8px] text-muted-foreground mt-0.5 leading-none">
                 {data.dailyWordCount}/{data.goal}
               </span>
             </div>
           </div>
 
           {/* Info */}
-          <div className="flex-1 min-w-0 pt-1">
+          <div className="flex-1 min-w-0">
             <div className="text-xs font-medium flex items-center gap-1 mb-1">
               <TargetIcon className="h-3 w-3 text-emerald-500" />
               Daily Goal

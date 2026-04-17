@@ -39,6 +39,9 @@ import {
   SearchIcon,
   HistoryIcon,
   ListTreeIcon,
+  SmileIcon,
+  WrapTextIcon,
+  MapIcon,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -54,6 +57,9 @@ interface CommandPaletteProps {
   onVersionHistory: () => void;
   onGenerateTOC: () => void;
   onExportDialog: () => void;
+  onInsertEmoji: () => void;
+  onToggleWordWrap: () => void;
+  onToggleMinimap: () => void;
 }
 
 export default function CommandPalette({
@@ -69,6 +75,9 @@ export default function CommandPalette({
   onVersionHistory,
   onGenerateTOC,
   onExportDialog,
+  onInsertEmoji,
+  onToggleWordWrap,
+  onToggleMinimap,
 }: CommandPaletteProps) {
   const store = useEditorStore();
   const { theme, setTheme } = useTheme();
@@ -296,6 +305,28 @@ export default function CommandPalette({
             <ListTreeIcon className="mr-2 h-4 w-4" />
             <span>Generate Table of Contents</span>
             <CommandShortcut>Ctrl+Shift+T</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="insert emoji"
+            onSelect={() => runAction(onInsertEmoji)}
+          >
+            <SmileIcon className="mr-2 h-4 w-4" />
+            <span>Insert Emoji</span>
+          </CommandItem>
+          <CommandItem
+            value="toggle word wrap"
+            onSelect={() => runAction(onToggleWordWrap)}
+          >
+            <WrapTextIcon className="mr-2 h-4 w-4" />
+            <span>Toggle Word Wrap</span>
+            <CommandShortcut>Alt+Z</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="toggle minimap"
+            onSelect={() => runAction(onToggleMinimap)}
+          >
+            <MapIcon className="mr-2 h-4 w-4" />
+            <span>Toggle Minimap</span>
           </CommandItem>
         </CommandGroup>
 

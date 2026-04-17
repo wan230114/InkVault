@@ -32,6 +32,7 @@ import VersionHistory from "@/components/editor/version-history";
 import ExportDialog from "@/components/editor/export-dialog";
 import WritingGoals from "@/components/editor/writing-goals";
 import NotificationCenter from "@/components/editor/notification-center";
+import Minimap from "@/components/editor/minimap";
 import { generateTOC } from "@/lib/generate-toc";
 import { Button } from "@/components/ui/button";
 import {
@@ -186,6 +187,10 @@ export default function HomePage() {
     zenMode,
     setZenMode,
     setViewMode,
+    wordWrap,
+    setWordWrap,
+    minimapVisible,
+    setMinimapVisible,
   } = useEditorStore();
 
   const { theme, setTheme } = useTheme();
@@ -560,6 +565,29 @@ export default function HomePage() {
     insertAtCursor(snippetContent);
   }, [insertAtCursor]);
 
+  // Emoji insert handler
+  const handleInsertEmoji = useCallback((emoji: string) => {
+    insertAtCursor(emoji);
+  }, [insertAtCursor]);
+
+  // Floating toolbar format handler
+  const handleFloatingFormat = useCallback((type: "bold" | "italic" | "code" | "link" | "copy") => {
+    switch (type) {
+      case "bold":
+        insertAtCursor("**bold**", 2);
+        break;
+      case "italic":
+        insertAtCursor("*italic*", 1);
+        break;
+      case "code":
+        insertAtCursor("`code`", 1);
+        break;
+      case "link":
+        insertAtCursor("[link text](url)", 1);
+        break;
+    }
+  }, [insertAtCursor]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -671,6 +699,11 @@ export default function HomePage() {
         if (store.selectedFileId) {
           store.startRename(store.selectedFileId);
         }
+      }
+      // Alt+Z: Toggle word wrap
+      if (e.altKey && e.key === "z" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        useEditorStore.getState().setWordWrap(!useEditorStore.getState().wordWrap);
       }
     };
 
@@ -823,6 +856,9 @@ export default function HomePage() {
                     onOpenSearch={() => setSearchDialogOpen(true)}
                     onVersionHistory={handleVersionHistory}
                     onGenerateTOC={handleGenerateTOC}
+                    onInsertEmoji={handleInsertEmoji}
+                    onToggleWordWrap={() => setWordWrap(!wordWrap)}
+                    onToggleMinimap={() => setMinimapVisible(!minimapVisible)}
                   />
                 )}
 
@@ -842,8 +878,9 @@ export default function HomePage() {
                 {/* Editor + Preview */}
                 <div className="flex-1 overflow-hidden flex" key={editorFadeKey}>
                   {viewMode === "editor" && (
-                    <div className="h-full flex-1 editor-textarea animate-editor-fade">
+                    <div className="h-full flex-1 flex editor-textarea animate-editor-fade">
                       <MarkdownEditor onInsertLink={handleInsertLink} />
+                      {minimapVisible && viewMode === "editor" && <Minimap />}
                     </div>
                   )}
                   {viewMode === "preview" && (
@@ -857,8 +894,9 @@ export default function HomePage() {
                   {viewMode === "split" && (
                     <ResizablePanelGroup direction="horizontal">
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full border-r-2 dark:border-r-foreground/10 editor-textarea animate-editor-fade">
+                        <div className="h-full border-r-2 dark:border-r-foreground/10 editor-textarea animate-editor-fade flex">
                           <MarkdownEditor onInsertLink={handleInsertLink} />
+                          {minimapVisible && <Minimap />}
                         </div>
                       </ResizablePanel>
                       <ResizableHandle withHandle />
@@ -945,6 +983,9 @@ export default function HomePage() {
         onVersionHistory={handleVersionHistory}
         onGenerateTOC={handleGenerateTOC}
         onExportDialog={() => setExportDialogOpen(true)}
+        onInsertEmoji={handleInsertEmoji}
+        onToggleWordWrap={() => setWordWrap(!wordWrap)}
+        onToggleMinimap={() => setMinimapVisible(!minimapVisible)}
       />
       <StatsDialog
         open={statsDialogOpen}

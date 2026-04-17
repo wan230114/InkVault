@@ -18,6 +18,8 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
     setCursorPosition,
     setSelectionLength,
     syncScroll,
+    wordWrap,
+    minimapVisible,
   } = useEditorStore();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
@@ -229,13 +231,13 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       <div
         ref={lineNumbersRef}
         className="flex-shrink-0 w-14 bg-muted/50 border-r overflow-hidden text-right pr-3 pt-3 select-none"
-        style={{ fontVariantNumeric: "tabular-nums" }}
+        style={{ fontVariantNumeric: "tabular-nums", lineHeight: "1.5rem" }}
       >
         {Array.from({ length: lineCount }, (_, i) => (
           <div
             key={i}
             className={cn(
-              "text-xs leading-[1.6] font-mono transition-all duration-200",
+              "text-xs font-mono leading-6 transition-all duration-200",
               i + 1 === activeLine
                 ? "text-emerald-500 font-semibold active-line-number"
                 : "text-muted-foreground/60"
@@ -262,11 +264,13 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
           "flex-1 resize-none bg-transparent p-3 pt-3 font-mono text-sm leading-6 focus:outline-none",
           "placeholder:text-muted-foreground/50",
           !selectedFileId && "text-muted-foreground",
-          "focus:border-l-2 focus:border-l-emerald-500/60"
+          "focus:border-l-2 focus:border-l-emerald-500/60",
+          !wordWrap && "whitespace-pre overflow-x-auto"
         )}
         style={{
           backgroundImage: "repeating-linear-gradient(transparent, transparent 1.5rem, oklch(0.7 0 0 / 6%) 1.5rem, oklch(0.7 0 0 / 6%) 1.5rem)",
           backgroundSize: "100% 1.5rem",
+          ...(wordWrap ? { overflowWrap: "break-word" } : {}),
         }}
         placeholder={
           selectedFileId

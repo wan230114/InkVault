@@ -27,6 +27,8 @@ const shortcuts = [
   { keys: "Ctrl+Shift+F", description: "Search in all files" },
   { keys: "Ctrl+Shift+S", description: "Open snippet templates" },
   { keys: "Ctrl+Shift+Z", description: "Toggle Zen Mode" },
+  { keys: "Ctrl+Shift+H", description: "Version history" },
+  { keys: "Alt+Z", description: "Toggle word wrap" },
   { keys: "F2", description: "Rename selected file" },
   { keys: "Tab", description: "Insert 2 spaces" },
   { keys: "Ctrl+/", description: "Show keyboard shortcuts" },

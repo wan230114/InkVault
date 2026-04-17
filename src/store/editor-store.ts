@@ -63,6 +63,8 @@ interface EditorState {
   zenMode: boolean;
   starredFiles: Set<string>;
   notifications: Notification[];
+  wordWrap: boolean;
+  minimapVisible: boolean;
 
   // Actions
   fetchTree: () => Promise<void>;
@@ -86,6 +88,8 @@ interface EditorState {
   setSyncScroll: (sync: boolean) => void;
   setTocVisible: (visible: boolean) => void;
   setZenMode: (zen: boolean) => void;
+  setWordWrap: (wrap: boolean) => void;
+  setMinimapVisible: (visible: boolean) => void;
   toggleStar: (fileId: string) => void;
   isStarred: (fileId: string) => boolean;
   openFile: (id: string) => void;
@@ -120,6 +124,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   zenMode: false,
   starredFiles: new Set<string>(JSON.parse(typeof window !== 'undefined' ? localStorage.getItem('collabmd-starred') || '[]' : '[]')),
   notifications: [],
+  wordWrap: true,
+  minimapVisible: false,
 
   fetchTree: async () => {
     try {
@@ -446,6 +452,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setSyncScroll: (sync: boolean) => set({ syncScroll: sync }),
   setTocVisible: (visible: boolean) => set({ tocVisible: visible }),
   setZenMode: (zen: boolean) => set({ zenMode: zen }),
+  setWordWrap: (wrap: boolean) => set({ wordWrap: wrap }),
+  setMinimapVisible: (visible: boolean) => set({ minimapVisible: visible }),
   toggleStar: (fileId: string) => {
     const state = get();
     const starredFiles = new Set(state.starredFiles);

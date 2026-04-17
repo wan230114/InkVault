@@ -39,7 +39,10 @@ import {
   FileSearchIcon,
   HistoryIcon,
   ListTreeIcon,
+  WrapTextIcon,
+  MapIcon,
 } from "lucide-react";
+import EmojiPicker from "@/components/editor/emoji-picker";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -61,6 +64,9 @@ interface EditorToolbarProps {
   onOpenSearch?: () => void;
   onVersionHistory?: () => void;
   onGenerateTOC?: () => void;
+  onInsertEmoji: (emoji: string) => void;
+  onToggleWordWrap?: () => void;
+  onToggleMinimap?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -112,6 +118,9 @@ export default function EditorToolbar({
   onOpenSearch,
   onVersionHistory,
   onGenerateTOC,
+  onInsertEmoji,
+  onToggleWordWrap,
+  onToggleMinimap,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -129,6 +138,8 @@ export default function EditorToolbar({
     tocVisible,
     setTocVisible,
     zenMode,
+    wordWrap,
+    minimapVisible,
   } = useEditorStore();
 
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -335,6 +346,7 @@ export default function EditorToolbar({
         {textFormattingButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
+        <EmojiPicker onInsertEmoji={onInsertEmoji} />
       </div>
 
       <Separator orientation="vertical" className="h-5 mx-1.5" />
@@ -471,6 +483,51 @@ export default function EditorToolbar({
           </Tooltip>
         ))}
       </div>
+
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
+
+      {/* Word wrap toggle */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "h-8 w-8",
+              wordWrap && "bg-accent text-accent-foreground"
+            )}
+            onClick={onToggleWordWrap}
+          >
+            <WrapTextIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          {wordWrap ? "Word Wrap: On" : "Word Wrap: Off"}
+          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+            Alt+Z
+          </kbd>
+        </TooltipContent>
+      </Tooltip>
+
+      {/* Minimap toggle */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "h-8 w-8",
+              minimapVisible && "bg-accent text-accent-foreground"
+            )}
+            onClick={onToggleMinimap}
+          >
+            <MapIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          {minimapVisible ? "Hide Minimap" : "Show Minimap"}
+        </TooltipContent>
+      </Tooltip>
 
       {/* Find & Replace */}
       <Tooltip>
