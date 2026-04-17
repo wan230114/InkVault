@@ -25,6 +25,9 @@ import CommandPalette from "@/components/editor/command-palette";
 import FindReplaceBar from "@/components/editor/find-replace-bar";
 import StatsDialog from "@/components/editor/stats-dialog";
 import ImageLightbox from "@/components/editor/image-lightbox";
+import ZenModeToolbar from "@/components/editor/zen-mode";
+import SnippetDialog from "@/components/editor/snippet-dialog";
+import SearchDialog from "@/components/editor/search-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -69,7 +72,7 @@ function parseImagesFromContent(content: string): Array<{ src: string; alt: stri
 
 // Breadcrumb component
 function Breadcrumb() {
-  const { selectedFileId, files, folders, selectFile, setSidebarOpen } = useEditorStore();
+  const { selectedFileId, files, folders, selectFile, setSidebarOpen, zenMode } = useEditorStore();
 
   const breadcrumbItems = useMemo(() => {
     if (!selectedFileId) return [];
@@ -104,10 +107,10 @@ function Breadcrumb() {
     return path;
   }, [selectedFileId, files, folders]);
 
-  if (breadcrumbItems.length === 0) return null;
+  if (breadcrumbItems.length === 0 || zenMode) return null;
 
   return (
-    <div className="flex items-center gap-1 px-3 py-1 text-xs overflow-x-auto border-b bg-muted/20 shrink-0 scrollbar-none"
+    <div className="flex items-center gap-1.5 px-3 py-1 text-xs overflow-x-auto border-b bg-muted/20 shrink-0 scrollbar-none"
       style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
     >
       {/* Root segment */}
@@ -175,6 +178,9 @@ export default function HomePage() {
     selectionLength,
     openFiles,
     tocVisible,
+    zenMode,
+    setZenMode,
+    setViewMode,
   } = useEditorStore();
 
   const { theme, setTheme } = useTheme();
@@ -194,6 +200,18 @@ export default function HomePage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Zen mode body class management
+  useEffect(() => {
+    if (zenMode) {
+      document.body.classList.add("overflow-hidden", "zen-active");
+    } else {
+      document.body.classList.remove("overflow-hidden", "zen-active");
+    }
+    return () => {
+      document.body.classList.remove("overflow-hidden", "zen-active");
+    };
+  }, [zenMode]);
 
   // Auto-save
   const content = useActiveContent();
@@ -264,7 +282,24 @@ export default function HomePage() {
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [lightboxKey, setLightboxKey] = useState(0);
 
+  // Snippet dialog state
+  const [snippetDialogOpen, setSnippetDialogOpen] = useState(false);
+
+  // Search dialog state
+  const [searchDialogOpen, setSearchDialogOpen] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Track previous selectedFileId for fade animation
+  const [prevFileId, setPrevFileId] = useState<string | null>(null);
+  const [editorFadeKey, setEditorFadeKey] = useState(0);
+
+  useEffect(() => {
+    if (selectedFileId !== prevFileId) {
+      setEditorFadeKey((k) => k + 1);
+      setPrevFileId(selectedFileId);
+    }
+  }, [selectedFileId, prevFileId]);
 
   // Handlers
   const handleNewFile = useCallback(
@@ -464,11 +499,66 @@ export default function HomePage() {
     });
   }, []);
 
+  // Zen mode handler
+  const enterZenMode = useCallback(() => {
+    // Force split view if currently in preview-only
+    const store = useEditorStore.getState();
+    if (store.viewMode === "preview") {
+      store.setViewMode("split");
+    }
+    setZenMode(true);
+  }, [setZenMode]);
+
+  const exitZenMode = useCallback(() => {
+    setZenMode(false);
+  }, [setZenMode]);
+
+  const toggleZenMode = useCallback(() => {
+    if (zenMode) {
+      exitZenMode();
+    } else {
+      enterZenMode();
+    }
+  }, [zenMode, enterZenMode, exitZenMode]);
+
+  // Snippet insert handler
+  const handleSnippetInsert = useCallback((snippetContent: string) => {
+    insertAtCursor(snippetContent);
+  }, [insertAtCursor]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Escape exits zen mode
+      if (e.key === "Escape" && zenMode) {
+        e.preventDefault();
+        exitZenMode();
+        return;
+      }
+
+      // Ctrl+Shift+Z: Zen mode
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "Z") {
+        e.preventDefault();
+        toggleZenMode();
+        return;
+      }
+
+      // Ctrl+Shift+S: Snippets
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "S") {
+        e.preventDefault();
+        setSnippetDialogOpen(true);
+        return;
+      }
+
+      // Ctrl+Shift+F: Search in files
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "F") {
+        e.preventDefault();
+        setSearchDialogOpen(true);
+        return;
+      }
+
       // Ctrl+K: Command palette
-      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "k") {
         e.preventDefault();
         setCommandPaletteOpen((prev) => !prev);
         return;
@@ -488,7 +578,7 @@ export default function HomePage() {
         return;
       }
       // Ctrl+Shift+N: New folder
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "n") {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "N") {
         e.preventDefault();
         setNewItemType("folder");
         setNewItemFolderId(null);
@@ -531,7 +621,7 @@ export default function HomePage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [zenMode, exitZenMode, toggleZenMode]);
 
   // Get a ref to the textarea inside the MarkdownEditor
   const editorContentRef = useCallback(
@@ -560,77 +650,79 @@ export default function HomePage() {
   // Determine if we show the welcome screen or editor
   const showWelcome = !selectedFileId && openFiles.length === 0;
 
-  // Show breadcrumb only when a file is selected
-  const showBreadcrumb = !!selectedFileId;
+  // Show breadcrumb only when a file is selected and not in zen mode
+  const showBreadcrumb = !!selectedFileId && !zenMode;
 
-  // Show TOC in preview/split mode
-  const showToc = (viewMode === "preview" || viewMode === "split") && tocVisible && selectedFileId;
+  // Show TOC in preview/split mode and not in zen mode
+  const showToc = (viewMode === "preview" || viewMode === "split") && tocVisible && selectedFileId && !zenMode;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-background">
-      {/* Header */}
-      <header className="flex items-center justify-between px-4 py-2 border-b bg-background/95 backdrop-blur-sm">
-        <div className="flex items-center gap-3">
-          {/* Mobile hamburger menu */}
-          {isMobile && (
-            <Sheet open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden">
-                  <MenuIcon className="h-4 w-4" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-72 p-0">
-                <FileTree
-                  onNewFile={handleNewFile}
-                  onNewFolder={handleNewFolder}
-                  onRename={handleRename}
-                  onDelete={handleDeleteRequest}
-                  onMove={handleMove}
-                />
-              </SheetContent>
-            </Sheet>
-          )}
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-emerald-500 flex items-center justify-center shadow-sm">
-              <PenLineIcon className="h-[18px] w-[18px] text-white" />
+    <div className={cn("h-screen flex flex-col overflow-hidden bg-background", zenMode && "zen-active")}>
+      {/* Header - hidden in zen mode */}
+      {!zenMode && (
+        <header className="flex items-center justify-between px-4 py-2 border-b bg-background/95 backdrop-blur-sm">
+          <div className="flex items-center gap-3">
+            {/* Mobile hamburger menu */}
+            {isMobile && (
+              <Sheet open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden">
+                    <MenuIcon className="h-4 w-4" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-72 p-0">
+                  <FileTree
+                    onNewFile={handleNewFile}
+                    onNewFolder={handleNewFolder}
+                    onRename={handleRename}
+                    onDelete={handleDeleteRequest}
+                    onMove={handleMove}
+                  />
+                </SheetContent>
+              </Sheet>
+            )}
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-lg bg-emerald-500 flex items-center justify-center shadow-sm">
+                <PenLineIcon className="h-[18px] w-[18px] text-white" />
+              </div>
+              <h1 className="text-lg font-bold tracking-tight">
+                Collab<span className="text-emerald-500">MD</span>
+              </h1>
             </div>
-            <h1 className="text-lg font-bold tracking-tight">
-              Collab<span className="text-emerald-500">MD</span>
-            </h1>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              >
-                {mounted ? (
-                  theme === "dark" ? (
-                    <SunIcon className="h-4 w-4" />
+          <div className="flex items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                >
+                  {mounted ? (
+                    theme === "dark" ? (
+                      <SunIcon className="h-4 w-4" />
+                    ) : (
+                      <MoonIcon className="h-4 w-4" />
+                    )
                   ) : (
-                    <MoonIcon className="h-4 w-4" />
-                  )
-                ) : (
-                  <div className="h-4 w-4" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="text-xs">
-              Toggle Theme
-            </TooltipContent>
-          </Tooltip>
-        </div>
-      </header>
+                    <div className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                Toggle Theme
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        </header>
+      )}
 
       {/* Main Content */}
       <main className="flex-1 flex overflow-hidden">
         <ResizablePanelGroup direction="horizontal">
-          {/* Sidebar - hidden on mobile */}
-          {sidebarOpen && !isMobile && (
+          {/* Sidebar - hidden on mobile and in zen mode */}
+          {sidebarOpen && !isMobile && !zenMode && (
             <>
               <ResizablePanel
                 defaultSize={20}
@@ -651,7 +743,7 @@ export default function HomePage() {
           )}
 
           {/* Editor Area */}
-          <ResizablePanel defaultSize={sidebarOpen && !isMobile ? 80 : 100}>
+          <ResizablePanel defaultSize={sidebarOpen && !isMobile && !zenMode ? 80 : 100}>
             {showWelcome ? (
               /* Welcome screen when no file selected */
               <WelcomeScreen
@@ -660,19 +752,24 @@ export default function HomePage() {
               />
             ) : (
               <div className="flex flex-col h-full">
-                {/* Toolbar */}
-                <EditorToolbar
-                  onInsertAtCursor={insertAtCursor}
-                  onRequestImageUpload={handleRequestImageUpload}
-                  onExport={handleExport}
-                  onOpenShortcuts={() => setShortcutsDialogOpen(true)}
-                  onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-                  onToggleFindReplace={() => toggleFindReplace("find")}
-                  onOpenStats={() => setStatsDialogOpen(true)}
-                />
+                {/* Toolbar - hidden in zen mode */}
+                {!zenMode && (
+                  <EditorToolbar
+                    onInsertAtCursor={insertAtCursor}
+                    onRequestImageUpload={handleRequestImageUpload}
+                    onExport={handleExport}
+                    onOpenShortcuts={() => setShortcutsDialogOpen(true)}
+                    onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                    onToggleFindReplace={() => toggleFindReplace("find")}
+                    onOpenStats={() => setStatsDialogOpen(true)}
+                    onToggleZenMode={toggleZenMode}
+                    onOpenSnippets={() => setSnippetDialogOpen(true)}
+                    onOpenSearch={() => setSearchDialogOpen(true)}
+                  />
+                )}
 
-                {/* Tab Bar */}
-                <TabBar />
+                {/* Tab Bar - hidden in zen mode */}
+                {!zenMode && <TabBar />}
 
                 {/* Breadcrumb */}
                 {showBreadcrumb && <Breadcrumb />}
@@ -685,15 +782,15 @@ export default function HomePage() {
                 />
 
                 {/* Editor + Preview */}
-                <div className="flex-1 overflow-hidden flex">
+                <div className="flex-1 overflow-hidden flex" key={editorFadeKey}>
                   {viewMode === "editor" && (
-                    <div className="h-full flex-1 editor-textarea">
+                    <div className="h-full flex-1 editor-textarea animate-editor-fade">
                       <MarkdownEditor onInsertLink={handleInsertLink} />
                     </div>
                   )}
                   {viewMode === "preview" && (
                     <div className="h-full flex-1 flex">
-                      <div className="flex-1 min-w-0">
+                      <div className="flex-1 min-w-0 animate-editor-fade">
                         <MarkdownPreview onImageClick={handleImageClick} />
                       </div>
                       {showToc && <TableOfContents />}
@@ -702,14 +799,14 @@ export default function HomePage() {
                   {viewMode === "split" && (
                     <ResizablePanelGroup direction="horizontal">
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full border-r-2 editor-textarea">
+                        <div className="h-full border-r-2 editor-textarea animate-editor-fade">
                           <MarkdownEditor onInsertLink={handleInsertLink} />
                         </div>
                       </ResizablePanel>
                       <ResizableHandle withHandle />
                       <ResizablePanel defaultSize={50} minSize={20}>
                         <div className="h-full flex">
-                          <div className="flex-1 min-w-0">
+                          <div className="flex-1 min-w-0 animate-editor-fade">
                             <MarkdownPreview onImageClick={handleImageClick} />
                           </div>
                           {showToc && <TableOfContents />}
@@ -719,20 +816,29 @@ export default function HomePage() {
                   )}
                 </div>
 
-                {/* Status Bar */}
-                <StatusBar
-                  content={activeContent}
-                  isDirty={isDirty}
-                  selectedFileId={selectedFileId}
-                  cursorPosition={cursorPosition}
-                  selectionLength={selectionLength}
-                  onStatsClick={() => setStatsDialogOpen(true)}
-                />
+                {/* Status Bar - hidden in zen mode */}
+                {!zenMode && (
+                  <StatusBar
+                    content={activeContent}
+                    isDirty={isDirty}
+                    selectedFileId={selectedFileId}
+                    cursorPosition={cursorPosition}
+                    selectionLength={selectionLength}
+                    onStatsClick={() => setStatsDialogOpen(true)}
+                  />
+                )}
               </div>
             )}
           </ResizablePanel>
         </ResizablePanelGroup>
       </main>
+
+      {/* Zen Mode Floating Toolbar */}
+      <ZenModeToolbar
+        onInsertAtCursor={insertAtCursor}
+        onRequestImageUpload={handleRequestImageUpload}
+        onExit={exitZenMode}
+      />
 
       {/* Hidden file input for image upload */}
       <input
@@ -775,10 +881,22 @@ export default function HomePage() {
         onOpenStats={() => setStatsDialogOpen(true)}
         onToggleFindReplace={() => toggleFindReplace("find")}
         onInsertAtCursor={insertAtCursor}
+        onToggleZenMode={toggleZenMode}
+        onOpenSnippets={() => setSnippetDialogOpen(true)}
+        onOpenSearch={() => setSearchDialogOpen(true)}
       />
       <StatsDialog
         open={statsDialogOpen}
         onOpenChange={setStatsDialogOpen}
+      />
+      <SnippetDialog
+        open={snippetDialogOpen}
+        onOpenChange={setSnippetDialogOpen}
+        onInsert={handleSnippetInsert}
+      />
+      <SearchDialog
+        open={searchDialogOpen}
+        onOpenChange={setSearchDialogOpen}
       />
       <ImageLightbox
         key={lightboxKey}
@@ -788,14 +906,16 @@ export default function HomePage() {
         onClose={() => setLightboxOpen(false)}
       />
 
-      {/* Footer */}
-      <footer className="px-6 py-2.5 border-t bg-muted/20">
-        <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground/70">CollabMD</span>
-          <span className="text-border">&bull;</span>
-          <span>Online Markdown Editor with Smart Attachment Management</span>
-        </div>
-      </footer>
+      {/* Footer - hidden in zen mode */}
+      {!zenMode && (
+        <footer className="px-6 py-2.5 border-t bg-muted/20 dark:text-muted-foreground/70">
+          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground/70">CollabMD</span>
+            <span className="text-border">&bull;</span>
+            <span>Online Markdown Editor with Smart Attachment Management</span>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

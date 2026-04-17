@@ -52,6 +52,8 @@ interface EditorState {
   viewMode: ViewMode;
   syncScroll: boolean;
   tocVisible: boolean;
+  zenMode: boolean;
+  starredFiles: Set<string>;
 
   // Actions
   fetchTree: () => Promise<void>;
@@ -74,6 +76,9 @@ interface EditorState {
   setViewMode: (mode: ViewMode) => void;
   setSyncScroll: (sync: boolean) => void;
   setTocVisible: (visible: boolean) => void;
+  setZenMode: (zen: boolean) => void;
+  toggleStar: (fileId: string) => void;
+  isStarred: (fileId: string) => boolean;
   openFile: (id: string) => void;
   closeFile: (id: string) => void;
   closeOtherTabs: (id: string) => void;
@@ -100,6 +105,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   viewMode: "split",
   syncScroll: true,
   tocVisible: true,
+  zenMode: false,
+  starredFiles: new Set<string>(JSON.parse(typeof window !== 'undefined' ? localStorage.getItem('collabmd-starred') || '[]' : '[]')),
 
   fetchTree: async () => {
     try {
@@ -419,6 +426,23 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setViewMode: (mode: ViewMode) => set({ viewMode: mode }),
   setSyncScroll: (sync: boolean) => set({ syncScroll: sync }),
   setTocVisible: (visible: boolean) => set({ tocVisible: visible }),
+  setZenMode: (zen: boolean) => set({ zenMode: zen }),
+  toggleStar: (fileId: string) => {
+    const state = get();
+    const starredFiles = new Set(state.starredFiles);
+    if (starredFiles.has(fileId)) {
+      starredFiles.delete(fileId);
+    } else {
+      starredFiles.add(fileId);
+    }
+    set({ starredFiles });
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('collabmd-starred', JSON.stringify([...starredFiles]));
+    }
+  },
+  isStarred: (fileId: string) => {
+    return get().starredFiles.has(fileId);
+  },
 
   openFile: (id: string) => {
     const state = get();

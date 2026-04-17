@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import {
   ContextMenu,
@@ -19,6 +19,7 @@ import {
   PlusIcon,
   SearchIcon,
   FileIcon,
+  StarIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -185,12 +186,13 @@ function FileItem({
   onDelete: (id: string, type: "file" | "folder") => void;
   onMove: (id: string, type: "file" | "folder") => void;
 }) {
-  const { selectedFileId, selectFile } = useEditorStore();
+  const { selectedFileId, selectFile, starredFiles, toggleStar } = useEditorStore();
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(file.name);
   const renameRef = useRef<HTMLInputElement>(null);
 
   const isSelected = selectedFileId === file.id;
+  const isStarred = starredFiles.has(file.id);
 
   useEffect(() => {
     if (isRenaming && renameRef.current) {
@@ -217,10 +219,10 @@ function FileItem({
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-all duration-200",
+            "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-all duration-150",
             isSelected
               ? "bg-emerald-500/15 text-foreground border-l-2 border-emerald-500 scale-[1.01]"
-              : "hover:bg-accent/50 hover:scale-[1.01] border-l-2 border-transparent hover:border-emerald-500/30"
+              : "hover:bg-accent/80 hover:scale-[1.01] border-l-2 border-transparent hover:border-emerald-500/30"
           )}
           style={{ paddingLeft: `${depth * 12 + 20}px` }}
           onClick={() => selectFile(file.id)}
@@ -245,9 +247,31 @@ function FileItem({
           ) : (
             <span className="truncate flex-1">{file.name}</span>
           )}
+          {/* Star toggle - shows on hover, always shows if starred */}
+          <button
+            className={cn(
+              "shrink-0 ml-auto p-0.5 rounded transition-all duration-150",
+              isStarred
+                ? "opacity-100 text-amber-400"
+                : "opacity-0 group-hover:opacity-70 hover:!opacity-100 text-muted-foreground hover:text-amber-400"
+            )}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleStar(file.id);
+            }}
+            title={isStarred ? "Remove from favorites" : "Add to favorites"}
+          >
+            <StarIcon
+              className={cn("h-3.5 w-3.5", isStarred && "fill-current")}
+            />
+          </button>
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
+        <ContextMenuItem onClick={() => toggleStar(file.id)}>
+          <StarIcon className={cn("mr-2 h-4 w-4", isStarred && "fill-current text-amber-400")} />
+          {isStarred ? "Unstar File" : "Star File"}
+        </ContextMenuItem>
         <ContextMenuItem onClick={() => { setRenameValue(file.name); setIsRenaming(true); }}>
           Rename
         </ContextMenuItem>
@@ -279,7 +303,7 @@ export default function FileTree({
   onDelete: (id: string, type: "file" | "folder") => void;
   onMove: (id: string, type: "file" | "folder") => void;
 }) {
-  const { folders, files, fetchTree } = useEditorStore();
+  const { folders, files, fetchTree, starredFiles } = useEditorStore();
   const [search, setSearch] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [createType, setCreateType] = useState<"file" | "folder">("file");
@@ -298,6 +322,14 @@ export default function FileTree({
 
   const rootFolders = folders;
   const rootFiles = files.filter((f) => !f.folderId);
+
+  // Starred files sorted alphabetically
+  const starredFilesList = useMemo(() => {
+    return [...starredFiles]
+      .map((id) => files.find((f) => f.id === id))
+      .filter(Boolean)
+      .sort((a, b) => (a!.name.localeCompare(b!.name)));
+  }, [starredFiles, files]);
 
   // Simple filter
   const filterItems = (items: typeof folders | typeof files) => {
@@ -394,7 +426,30 @@ export default function FileTree({
 
       {/* Tree */}
       <div className="flex-1 overflow-y-auto px-1 pb-2">
-        {rootFolders.length === 0 && rootFiles.length === 0 && !search && (
+        {/* Favorites section */}
+        {starredFilesList.length > 0 && !search && (
+          <div className="mb-1">
+            <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+              <StarIcon className="h-3 w-3 text-amber-400 fill-current" />
+              <span>Favorites</span>
+            </div>
+            {starredFilesList.map((file) => (
+              file && (
+                <FileItem
+                  key={`star-${file.id}`}
+                  file={file}
+                  depth={0}
+                  onRename={onRename}
+                  onDelete={onDelete}
+                  onMove={onMove}
+                />
+              )
+            ))}
+            <div className="my-1 mx-2 border-t border-border/50" />
+          </div>
+        )}
+
+        {rootFolders.length === 0 && rootFiles.length === 0 && !search && starredFilesList.length === 0 && (
           <div className="text-center py-8 text-muted-foreground text-sm">
             <FileTextIcon className="h-8 w-8 mx-auto mb-2 opacity-40 animate-float" />
             <p>No files yet</p>

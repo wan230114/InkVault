@@ -336,3 +336,37 @@
 .dark [data-resizable-handle]:hover > [data-resizable-handle-indicator] {
   background-color: oklch(0.65 0.15 155 / 50%);
 }
+
+/* Smooth scroll for editor and preview */
+.editor-textarea textarea,
+.markdown-preview {
+  scroll-behavior: smooth;
+}
+
+/* Global focus-visible style for buttons */
+button:focus-visible,
+[role="button"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px oklch(0.55 0.15 155 / 30%);
+  border-radius: 4px;
+}
+
+/* Zen mode vignette */
+.zen-vignette {
+  background: radial-gradient(ellipse at center, transparent 60%, oklch(0 0 0 / 15%) 100%);
+  z-index: 40;
+}
+
+.dark .zen-vignette {
+  background: radial-gradient(ellipse at center, transparent 50%, oklch(0 0 0 / 40%) 100%);
+}
+
+/* Editor content fade-in animation */
+@keyframes editorFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-editor-fade {
+  animation: editorFadeIn 200ms ease-out;
+}

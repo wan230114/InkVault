@@ -24,9 +24,13 @@ const shortcuts = [
   { keys: "Ctrl+K", description: "Open command palette" },
   { keys: "Ctrl+F", description: "Find in file" },
   { keys: "Ctrl+H", description: "Find and replace" },
+  { keys: "Ctrl+Shift+F", description: "Search in all files" },
+  { keys: "Ctrl+Shift+S", description: "Open snippet templates" },
+  { keys: "Ctrl+Shift+Z", description: "Toggle Zen Mode" },
   { keys: "F2", description: "Rename selected file" },
   { keys: "Tab", description: "Insert 2 spaces" },
   { keys: "Ctrl+/", description: "Show keyboard shortcuts" },
+  { keys: "Esc", description: "Exit Zen Mode" },
 ];
 
 export default function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
@@ -42,7 +46,7 @@ export default function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogP
             Quick key combinations to speed up your editing workflow.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-0.5 mt-2">
+        <div className="space-y-0.5 mt-2 max-h-[60vh] overflow-y-auto">
           {shortcuts.map((shortcut) => (
             <div
               key={shortcut.keys}

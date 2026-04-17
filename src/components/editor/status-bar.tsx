@@ -25,8 +25,8 @@ function StatusBarItem({ children, title, onClick }: { children: React.ReactNode
   return (
     <span
       className={cn(
-        "flex items-center gap-1 text-muted-foreground transition-colors duration-150",
-        onClick ? "cursor-pointer hover:text-foreground" : "hover:text-foreground"
+        "flex items-center gap-1 text-muted-foreground/80 transition-colors duration-150",
+        onClick ? "cursor-pointer hover:text-foreground/60" : "hover:text-foreground/60"
       )}
       title={title}
       onClick={onClick}
@@ -37,7 +37,7 @@ function StatusBarItem({ children, title, onClick }: { children: React.ReactNode
 }
 
 function StatusBarSeparator() {
-  return <span className="text-border/60 mx-0.5">|</span>;
+  return <span className="text-border/60 mx-1">|</span>;
 }
 
 export default function StatusBar({
@@ -77,22 +77,22 @@ export default function StatusBar({
       <div className="flex items-center gap-5">
         <StatusBarItem title={`${lines} lines`}>
           <AlignLeftIcon className="h-3 w-3" />
-          {formatNumber(lines)} lines
+          <span className="font-medium">{formatNumber(lines)}</span> lines
         </StatusBarItem>
         <StatusBarSeparator />
         <StatusBarItem title={`${characters} characters`}>
           <TypeIcon className="h-3 w-3" />
-          {formatNumber(characters)} chars
+          <span className="font-medium">{formatNumber(characters)}</span> chars
         </StatusBarItem>
         <StatusBarSeparator />
         <StatusBarItem title={`${words} words — click for statistics`} onClick={onStatsClick}>
           <FileTextIcon className="h-3 w-3" />
-          {formatNumber(words)} words
+          <span className="font-medium">{formatNumber(words)}</span> words
         </StatusBarItem>
         <StatusBarSeparator />
         <StatusBarItem title={`~${readingTime} min reading time`}>
           <ClockIcon className="h-3 w-3" />
-          {readingTime} min read
+          <span className="font-medium">{readingTime}</span> min read
         </StatusBarItem>
         {selectionLength > 0 && (
           <>
@@ -107,20 +107,20 @@ export default function StatusBar({
       <div className="flex items-center gap-5">
         {/* Cursor position */}
         <StatusBarItem title={`Line ${cursorPosition.line}, Column ${cursorPosition.col}`}>
-          Ln {cursorPosition.line}:{cursorPosition.col}
+          Ln <span className="font-medium">{cursorPosition.line}</span>:<span className="font-medium">{cursorPosition.col}</span>
         </StatusBarItem>
         <StatusBarSeparator />
         {isDirty ? (
           <StatusBarItem title="Unsaved changes">
             <span className="flex items-center gap-1 text-amber-500">
-              <CircleDotIcon className="h-3 w-3" />
+              <CircleDotIcon className="h-3.5 w-3.5" />
               Modified
             </span>
           </StatusBarItem>
         ) : (
           <StatusBarItem title="All changes saved">
-            <span className="flex items-center gap-1 text-emerald-500">
-              <CircleDotIcon className="h-3 w-3" />
+            <span className="flex items-center gap-1 text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+              <CircleDotIcon className="h-3.5 w-3.5" />
               Saved
             </span>
           </StatusBarItem>

@@ -140,7 +140,7 @@ export default function TabBar() {
                   {/* Close button - shows on hover and for active tab */}
                   <span
                     className={cn(
-                      "shrink-0 ml-0.5 flex items-center justify-center h-4 w-4 rounded transition-opacity duration-100",
+                      "shrink-0 ml-0.5 flex items-center justify-center h-5 w-5 rounded transition-opacity duration-100",
                       "hover:bg-destructive/10",
                       isActive
                         ? "opacity-70 group-hover:opacity-100"

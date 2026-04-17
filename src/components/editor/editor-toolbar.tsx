@@ -34,6 +34,9 @@ import {
   SearchIcon,
   BarChart3Icon,
   CommandIcon,
+  Maximize2Icon,
+  SparklesIcon,
+  FileSearchIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,6 +54,9 @@ interface EditorToolbarProps {
   onOpenCommandPalette?: () => void;
   onToggleFindReplace?: () => void;
   onOpenStats?: () => void;
+  onToggleZenMode?: () => void;
+  onOpenSnippets?: () => void;
+  onOpenSearch?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -97,6 +103,9 @@ export default function EditorToolbar({
   onOpenCommandPalette,
   onToggleFindReplace,
   onOpenStats,
+  onToggleZenMode,
+  onOpenSnippets,
+  onOpenSearch,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -113,6 +122,7 @@ export default function EditorToolbar({
     setSyncScroll,
     tocVisible,
     setTocVisible,
+    zenMode,
   } = useEditorStore();
 
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -312,7 +322,7 @@ export default function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      <Separator orientation="vertical" className="h-5 mx-1" />
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
 
       {/* Group 1: Text formatting */}
       <div className="flex items-center gap-1">
@@ -321,7 +331,7 @@ export default function EditorToolbar({
         ))}
       </div>
 
-      <Separator orientation="vertical" className="h-5 mx-1" />
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
 
       {/* Group 2: Headings */}
       <div className="flex items-center gap-1">
@@ -330,7 +340,7 @@ export default function EditorToolbar({
         ))}
       </div>
 
-      <Separator orientation="vertical" className="h-5 mx-1" />
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
 
       {/* Group 3: Insert */}
       <div className="flex items-center gap-1">
@@ -472,6 +482,69 @@ export default function EditorToolbar({
           Find &amp; Replace
           <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
             Ctrl+F
+          </kbd>
+        </TooltipContent>
+      </Tooltip>
+
+      {/* Search in files */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={onOpenSearch}
+          >
+            <FileSearchIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Search in Files
+          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+            Ctrl+Shift+F
+          </kbd>
+        </TooltipContent>
+      </Tooltip>
+
+      {/* Snippets */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={onOpenSnippets}
+          >
+            <SparklesIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Snippets
+          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+            Ctrl+Shift+S
+          </kbd>
+        </TooltipContent>
+      </Tooltip>
+
+      {/* Zen Mode */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "h-8 w-8",
+              zenMode ? "bg-emerald-500/10 text-emerald-500" : "text-muted-foreground"
+            )}
+            onClick={onToggleZenMode}
+          >
+            <Maximize2Icon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          {zenMode ? "Exit Zen Mode" : "Zen Mode"}
+          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+            Ctrl+Shift+Z
           </kbd>
         </TooltipContent>
       </Tooltip>

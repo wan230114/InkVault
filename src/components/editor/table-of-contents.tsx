@@ -154,7 +154,7 @@ export default function TableOfContents() {
               <button
                 key={heading.id}
                 className={cn(
-                  "w-full text-left px-2 py-1 text-xs rounded-sm truncate transition-colors duration-100",
+                  "w-full text-left px-2 py-1.5 my-0.5 text-xs rounded-sm truncate transition-colors duration-100",
                   "hover:text-emerald-500 hover:bg-emerald-500/5",
                   isActive
                     ? "text-emerald-500 font-medium bg-emerald-500/5"

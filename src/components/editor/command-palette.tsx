@@ -34,6 +34,9 @@ import {
   ListOrderedIcon,
   QuoteIcon,
   BarChart3Icon,
+  Maximize2Icon,
+  SparklesIcon,
+  SearchIcon,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -43,6 +46,9 @@ interface CommandPaletteProps {
   onOpenStats: () => void;
   onToggleFindReplace: () => void;
   onInsertAtCursor: (text: string) => void;
+  onToggleZenMode: () => void;
+  onOpenSnippets: () => void;
+  onOpenSearch: () => void;
 }
 
 export default function CommandPalette({
@@ -52,6 +58,9 @@ export default function CommandPalette({
   onOpenStats,
   onToggleFindReplace,
   onInsertAtCursor,
+  onToggleZenMode,
+  onOpenSnippets,
+  onOpenSearch,
 }: CommandPaletteProps) {
   const store = useEditorStore();
   const { theme, setTheme } = useTheme();
@@ -62,6 +71,7 @@ export default function CommandPalette({
   const selectedFileId = useEditorStore((s) => s.selectedFileId);
   const viewMode = useEditorStore((s) => s.viewMode);
   const sidebarOpen = useEditorStore((s) => s.sidebarOpen);
+  const zenMode = useEditorStore((s) => s.zenMode);
 
   // Group files by folder
   const filesByFolder = useMemo(() => {
@@ -241,6 +251,30 @@ export default function CommandPalette({
             <span className="mr-2 h-4 w-4 flex items-center justify-center text-xs font-mono">⌨</span>
             <span>Keyboard Shortcuts</span>
             <CommandShortcut>Ctrl+/</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="zen mode"
+            onSelect={() => runAction(onToggleZenMode)}
+          >
+            <Maximize2Icon className="mr-2 h-4 w-4" />
+            <span>{zenMode ? "Exit Zen Mode" : "Zen Mode"}</span>
+            <CommandShortcut>Ctrl+Shift+Z</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="snippets"
+            onSelect={() => runAction(onOpenSnippets)}
+          >
+            <SparklesIcon className="mr-2 h-4 w-4" />
+            <span>Snippet Templates</span>
+            <CommandShortcut>Ctrl+Shift+S</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="search in files"
+            onSelect={() => runAction(onOpenSearch)}
+          >
+            <SearchIcon className="mr-2 h-4 w-4" />
+            <span>Search in Files</span>
+            <CommandShortcut>Ctrl+Shift+F</CommandShortcut>
           </CommandItem>
         </CommandGroup>
 
