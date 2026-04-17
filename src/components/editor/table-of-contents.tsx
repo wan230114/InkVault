@@ -121,7 +121,7 @@ export default function TableOfContents() {
       ref={containerRef}
     >
       {/* TOC Header */}
-      <div className="flex items-center justify-between px-3 py-2.5 border-b shrink-0">
+      <div className="flex items-center justify-between px-3 py-2.5 border-b border-border/50 shrink-0">
         <div className="flex items-center gap-2 text-xs font-bold text-foreground dark:text-foreground/90 uppercase tracking-wider">
           <ListIcon className="h-4 w-4 text-emerald-500" />
           <span>Outline</span>

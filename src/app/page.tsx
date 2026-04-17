@@ -37,6 +37,8 @@ import ThemeSelector from "@/components/editor/theme-selector";
 import AIAssistantPanel from "@/components/editor/ai-assistant";
 import FileTagsDialog from "@/components/editor/file-tags-dialog";
 import TableWizard from "@/components/editor/table-wizard";
+import HistoryPanel from "@/components/editor/history-panel";
+import PreviewContextMenu from "@/components/editor/preview-context-menu";
 import { applyThemeToCSS } from "@/components/editor/theme-selector";
 import { generateTOC } from "@/lib/generate-toc";
 import { Button } from "@/components/ui/button";
@@ -57,6 +59,7 @@ import {
   MenuIcon,
   FolderIcon,
   ChevronRightIcon,
+  FileTextIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -139,7 +142,7 @@ function Breadcrumb() {
       <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
         {breadcrumbItems.map((item, idx) => (
           <React.Fragment key={`${item.type}-${item.id}-${idx}`}>
-            <ChevronRightIcon className="h-3 w-3 text-muted-foreground/40 shrink-0" />
+            <ChevronRightIcon className="h-2.5 w-2.5 text-muted-foreground/30 shrink-0" />
             {item.type === "file" ? (
               <span className="text-foreground font-medium truncate min-w-0">
                 {item.name}
@@ -326,6 +329,12 @@ export default function HomePage() {
 
   // Export dialog state
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+
+  // History panel state
+  const [historyPanelOpen, setHistoryPanelOpen] = useState(false);
+
+  // Drag & drop state
+  const [isDragging, setIsDragging] = useState(false);
 
   // Table wizard edit mode state
   const [existingTableMd, setExistingTableMd] = useState<string | null>(null);
@@ -671,6 +680,67 @@ export default function HomePage() {
     [setTableWizardOpen]
   );
 
+  // History panel toggle handler
+  const handleToggleHistoryPanel = useCallback(() => {
+    setHistoryPanelOpen((prev) => !prev);
+  }, []);
+
+  // Drag & drop handlers for .md file import
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer.types.includes("Files")) {
+      setIsDragging(true);
+    }
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // Only set false if leaving the main element (not a child)
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (e.clientX <= rect.left || e.clientX >= rect.right || e.clientY <= rect.top || e.clientY >= rect.bottom) {
+      setIsDragging(false);
+    }
+  }, []);
+
+  const handleDrop = useCallback(async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+
+    const filesList = e.dataTransfer.files;
+    if (!filesList || filesList.length === 0) return;
+
+    const mdFiles = Array.from(filesList).filter((f) =>
+      f.name.endsWith(".md") || f.name.endsWith(".markdown") || f.name.endsWith(".txt")
+    );
+
+    if (mdFiles.length === 0) {
+      toast.error("Only .md, .markdown, or .txt files can be imported");
+      return;
+    }
+
+    for (const file of mdFiles) {
+      try {
+        const text = await file.text();
+        const fileName = file.name.replace(/\.(md|markdown|txt)$/, "") + ".md";
+        const newFile = await useEditorStore.getState().createFile(fileName);
+        if (newFile) {
+          useEditorStore.getState().setActiveContent(text);
+          toast.success(`Imported: ${file.name}`);
+        }
+      } catch {
+        toast.error(`Failed to import ${file.name}`);
+      }
+    }
+  }, []);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -681,6 +751,13 @@ export default function HomePage() {
         return;
       }
 
+      // Escape closes history panel
+      if (e.key === "Escape" && historyPanelOpen) {
+        e.preventDefault();
+        setHistoryPanelOpen(false);
+        return;
+      }
+
       // Ctrl+Shift+A: AI Assistant
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "A") {
         e.preventDefault();
@@ -688,11 +765,35 @@ export default function HomePage() {
         return;
       }
 
-      // Ctrl+Shift+Z: Zen mode
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "Z") {
-        e.preventDefault();
+      // Ctrl+Shift+Z (or Ctrl+Y): Redo history (when not in zen mode)
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "Z" && !zenMode) {
+        // Only handle if a file is selected and we have history
+        const store = useEditorStore.getState();
+        if (store.selectedFileId && store.fileHistory.length > 0) {
+          e.preventDefault();
+          store.redoHistory();
+          return;
+        }
+        // Otherwise, toggle zen mode
         toggleZenMode();
         return;
+      }
+
+      // Ctrl+Y: Redo (alias)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "y") {
+        e.preventDefault();
+        useEditorStore.getState().redoHistory();
+        return;
+      }
+
+      // Ctrl+Z: Undo history (when not in zen mode conflict)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "z" && !zenMode) {
+        const store = useEditorStore.getState();
+        if (store.selectedFileId && store.fileHistory.length > 0) {
+          e.preventDefault();
+          store.undoHistory();
+          return;
+        }
       }
 
       // Ctrl+Shift+S: Snippets
@@ -799,7 +900,7 @@ export default function HomePage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [zenMode, exitZenMode, toggleZenMode, aiAssistantOpen, setAiAssistantOpen]);
+  }, [zenMode, exitZenMode, toggleZenMode, aiAssistantOpen, setAiAssistantOpen, historyPanelOpen]);
 
   // Get a ref to the textarea inside the MarkdownEditor
   const editorContentRef = useCallback(
@@ -900,7 +1001,13 @@ export default function HomePage() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 flex overflow-hidden min-h-0">
+      <main
+        className="flex-1 flex overflow-hidden min-h-0 relative"
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         <ResizablePanelGroup direction="horizontal">
           {/* Sidebar - hidden on mobile and in zen mode */}
           {sidebarOpen && !isMobile && !zenMode && (
@@ -955,6 +1062,7 @@ export default function HomePage() {
                     onOpenAIAssistant={() => setAiAssistantOpen(!aiAssistantOpen)}
                     onOpenTableWizard={() => handleTableWizardOpen(false)}
                     onOpenTableEdit={() => handleTableWizardOpen(true)}
+                    onToggleHistory={handleToggleHistoryPanel}
                   />
                 )}
 
@@ -981,9 +1089,11 @@ export default function HomePage() {
                   )}
                   {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
                   {viewMode === "preview" && (
-                    <div className="h-full flex-1 flex">
+                    <div className="h-full flex-1 flex relative">
                       <div className="flex-1 min-w-0 animate-editor-fade">
-                        <MarkdownPreview onImageClick={handleImageClick} />
+                        <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
+                          <MarkdownPreview onImageClick={handleImageClick} />
+                        </PreviewContextMenu>
                       </div>
                       {showToc && <TableOfContents />}
                     </div>
@@ -996,11 +1106,13 @@ export default function HomePage() {
                           {minimapVisible && <Minimap />}
                         </div>
                       </ResizablePanel>
-                      <ResizableHandle withHandle />
+                      <ResizableHandle withHandle className="bg-emerald-500/30 hover:bg-emerald-500/60 transition-colors duration-200 after:bg-emerald-500/40 after:hover:bg-emerald-500/70" />
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full flex">
-                          <div className="flex-1 min-w-0 animate-editor-fade">
-                            <MarkdownPreview onImageClick={handleImageClick} />
+                        <div className="h-full flex border-l border-border/60">
+                          <div className="flex-1 min-w-0 animate-editor-fade relative">
+                            <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
+                              <MarkdownPreview onImageClick={handleImageClick} />
+                            </PreviewContextMenu>
                           </div>
                           {showToc && <TableOfContents />}
                         </div>
@@ -1008,6 +1120,11 @@ export default function HomePage() {
                     </ResizablePanelGroup>
                   )}
                   {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
+
+                  {/* History Panel */}
+                  {!zenMode && historyPanelOpen && selectedFileId && (
+                    <HistoryPanel open={historyPanelOpen} onClose={() => setHistoryPanelOpen(false)} />
+                  )}
                 </div>
 
                 {/* Status Bar - hidden in zen mode */}
@@ -1084,6 +1201,7 @@ export default function HomePage() {
         onInsertEmoji={handleInsertEmoji}
         onToggleWordWrap={() => setWordWrap(!wordWrap)}
         onToggleMinimap={() => setMinimapVisible(!minimapVisible)}
+        onToggleHistory={handleToggleHistoryPanel}
       />
       <StatsDialog
         open={statsDialogOpen}
@@ -1131,13 +1249,28 @@ export default function HomePage() {
       {/* Writing Goals floating panel */}
       {!zenMode && selectedFileId && <WritingGoals />}
 
+      {/* Drag & Drop overlay */}
+      {isDragging && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm pointer-events-none">
+          <div className="flex flex-col items-center gap-3 p-8 border-2 border-dashed border-emerald-500/50 rounded-2xl bg-emerald-500/5">
+            <FileTextIcon className="h-12 w-12 text-emerald-500/60" />
+            <p className="text-lg font-medium text-emerald-600 dark:text-emerald-400">
+              Drop markdown files here
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Supports .md, .markdown, and .txt files
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Footer - hidden in zen mode */}
       {!zenMode && (
-        <footer className="mt-auto px-6 py-2.5 border-t border-border/50 bg-muted/20 dark:text-muted-foreground/70 shrink-0">
-          <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
-            <span className="font-medium text-foreground/70">CollabMD</span>
+        <footer className="mt-auto px-6 py-2.5 border-t border-border/30 bg-muted/20 dark:text-muted-foreground/70 shrink-0">
+          <div className="flex items-center justify-center gap-2 text-[11px]">
+            <span className="font-medium text-foreground/80">CollabMD</span>
             <span className="text-border">&bull;</span>
-            <span>Online Markdown Editor with Smart Attachment Management</span>
+            <span className="text-muted-foreground/60">Online Markdown Editor with Smart Attachment Management</span>
           </div>
         </footer>
       )}

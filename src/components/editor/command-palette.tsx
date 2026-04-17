@@ -44,6 +44,7 @@ import {
   MapIcon,
   Wand2Icon,
   Table2Icon,
+  ClockIcon,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -62,6 +63,7 @@ interface CommandPaletteProps {
   onInsertEmoji: () => void;
   onToggleWordWrap: () => void;
   onToggleMinimap: () => void;
+  onToggleHistory?: () => void;
 }
 
 export default function CommandPalette({
@@ -80,6 +82,7 @@ export default function CommandPalette({
   onInsertEmoji,
   onToggleWordWrap,
   onToggleMinimap,
+  onToggleHistory,
 }: CommandPaletteProps) {
   const store = useEditorStore();
   const { theme, setTheme } = useTheme();
@@ -345,6 +348,16 @@ export default function CommandPalette({
             <Table2Icon className="mr-2 h-4 w-4" />
             <span>Insert Table</span>
           </CommandItem>
+          {onToggleHistory && (
+            <CommandItem
+              value="file history"
+              onSelect={() => runAction(onToggleHistory)}
+            >
+              <ClockIcon className="mr-2 h-4 w-4" />
+              <span>File History</span>
+              <CommandShortcut>Ctrl+Z</CommandShortcut>
+            </CommandItem>
+          )}
         </CommandGroup>
 
         <CommandSeparator />

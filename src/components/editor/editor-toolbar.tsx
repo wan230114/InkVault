@@ -43,6 +43,7 @@ import {
   MapIcon,
   Wand2Icon,
   Table2Icon,
+  ClockIcon,
 } from "lucide-react";
 import EmojiPicker from "@/components/editor/emoji-picker";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,7 @@ interface EditorToolbarProps {
   onOpenAIAssistant?: () => void;
   onOpenTableWizard?: () => void;
   onOpenTableEdit?: () => void;
+  onToggleHistory?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -90,7 +92,7 @@ function ToolbarButton({ icon, label, shortcut, onClick, active }: ToolbarButton
           variant="ghost"
           size="icon"
           className={cn(
-            "h-8 w-8 toolbar-btn",
+            "h-8 w-8 toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
             active && "bg-accent text-accent-foreground"
           )}
           onClick={onClick}
@@ -129,6 +131,7 @@ export default function EditorToolbar({
   onOpenAIAssistant,
   onOpenTableWizard,
   onOpenTableEdit,
+  onToggleHistory,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -302,7 +305,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             {sidebarOpen ? (
@@ -338,7 +341,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={handleSave}
             disabled={!isDirty || !selectedFileId}
           >
@@ -390,7 +393,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={handleImport}
             disabled={importing}
           >
@@ -408,7 +411,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={onExport}
             disabled={!selectedFileId}
           >
@@ -429,7 +432,7 @@ export default function EditorToolbar({
             variant="ghost"
             size="icon"
             className={cn(
-              "h-8 w-8",
+              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
               syncScroll && "bg-accent text-accent-foreground"
             )}
             onClick={() => setSyncScroll(!syncScroll)}
@@ -454,7 +457,7 @@ export default function EditorToolbar({
               variant="ghost"
               size="icon"
               className={cn(
-                "h-8 w-8",
+                "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
                 tocVisible && "bg-accent text-accent-foreground"
               )}
               onClick={() => setTocVisible(!tocVisible)}
@@ -507,7 +510,7 @@ export default function EditorToolbar({
             variant="ghost"
             size="icon"
             className={cn(
-              "h-8 w-8",
+              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
               wordWrap && "bg-accent text-accent-foreground"
             )}
             onClick={onToggleWordWrap}
@@ -530,7 +533,7 @@ export default function EditorToolbar({
             variant="ghost"
             size="icon"
             className={cn(
-              "h-8 w-8",
+              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
               minimapVisible && "bg-accent text-accent-foreground"
             )}
             onClick={onToggleMinimap}
@@ -549,7 +552,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={onToggleFindReplace}
           >
             <SearchIcon className="h-4 w-4" />
@@ -569,7 +572,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground toolbar-btn"
+            className="h-8 w-8 text-muted-foreground toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={onOpenSearch}
           >
             <FileSearchIcon className="h-4 w-4" />
@@ -590,7 +593,7 @@ export default function EditorToolbar({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground toolbar-btn"
+              className="h-8 w-8 text-muted-foreground toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
               onClick={onVersionHistory}
             >
               <HistoryIcon className="h-4 w-4" />
@@ -605,6 +608,25 @@ export default function EditorToolbar({
         </Tooltip>
       )}
 
+      {/* File History Panel */}
+      {onToggleHistory && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
+              onClick={onToggleHistory}
+            >
+              <ClockIcon className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            File History
+          </TooltipContent>
+        </Tooltip>
+      )}
+
       {/* Generate TOC */}
       {onGenerateTOC && (
         <Tooltip>
@@ -612,7 +634,7 @@ export default function EditorToolbar({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground toolbar-btn"
+              className="h-8 w-8 text-muted-foreground toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
               onClick={onGenerateTOC}
             >
               <ListTreeIcon className="h-4 w-4" />
@@ -633,7 +655,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={onOpenSnippets}
           >
             <SparklesIcon className="h-4 w-4" />
@@ -654,7 +676,7 @@ export default function EditorToolbar({
             variant="ghost"
             size="icon"
             className={cn(
-              "h-8 w-8",
+              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
               aiAssistantOpen ? "bg-violet-500/10 text-violet-500" : "text-muted-foreground"
             )}
             onClick={onOpenAIAssistant}
@@ -677,7 +699,7 @@ export default function EditorToolbar({
             variant="ghost"
             size="icon"
             className={cn(
-              "h-8 w-8",
+              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
               zenMode ? "bg-emerald-500/10 text-emerald-500" : "text-muted-foreground"
             )}
             onClick={onToggleZenMode}
@@ -699,7 +721,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={onOpenCommandPalette}
           >
             <CommandIcon className="h-4 w-4" />
@@ -719,7 +741,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={onOpenStats}
           >
             <BarChart3Icon className="h-4 w-4" />
@@ -738,7 +760,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
             onClick={onOpenShortcuts}
           >
             <HelpCircleIcon className="h-4 w-4" />

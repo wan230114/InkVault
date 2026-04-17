@@ -59,7 +59,7 @@ export default function StatusBar({
 
   if (!selectedFileId) {
     return (
-      <div className="flex items-center justify-between px-4 py-1.5 border-t text-xs text-muted-foreground bg-muted/30">
+      <div className="flex items-center justify-between px-4 py-1.5 border-t border-border/50 text-xs text-muted-foreground bg-muted/60 backdrop-blur-sm border-l-2 border-emerald-500/30">
         <div className="flex items-center gap-3">
           <span>No file selected</span>
         </div>
@@ -73,7 +73,7 @@ export default function StatusBar({
   }
 
   return (
-    <div className="flex items-center justify-between px-5 py-2 border-t text-xs text-muted-foreground bg-muted/30">
+    <div className="flex items-center justify-between px-5 py-2 border-t border-border/50 text-xs text-muted-foreground bg-muted/60 backdrop-blur-sm border-l-2 border-emerald-500/30">
       <div className="flex items-center gap-3">
         <StatusBarItem title={`${lines} lines`}>
           <AlignLeftIcon className="h-3 w-3" />

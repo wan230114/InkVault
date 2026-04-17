@@ -133,14 +133,14 @@ export default function WritingGoals() {
       {/* Floating panel */}
       <div
         className={cn(
-          "fixed bottom-10 right-4 z-30 bg-background border rounded-xl shadow-lg p-3 transition-all duration-200",
+          "fixed bottom-10 right-4 z-30 bg-background border border-border/60 rounded-lg shadow-sm p-3 transition-all duration-200",
           "w-48",
           celebrating && "scale-105"
         )}
       >
         {/* Close button */}
         <button
-          className="absolute top-2 right-2 h-5 w-5 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground transition-colors"
+          className="absolute top-2 right-2 h-5 w-5 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground hover:text-foreground transition-all duration-150"
           onClick={() => setVisible(false)}
           title="Hide goals"
         >

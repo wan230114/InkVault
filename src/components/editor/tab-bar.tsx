@@ -222,7 +222,7 @@ export default function TabBar() {
                     "group relative flex items-center gap-1.5 h-full px-3 text-xs whitespace-nowrap transition-colors duration-150 min-w-0 max-w-[180px] shrink-0",
                     isActive
                       ? "bg-emerald-500/8 text-foreground relative after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[3px] after:bg-gradient-to-r after:from-emerald-400 after:to-emerald-500"
-                      : "text-muted-foreground/60 hover:text-foreground/80 hover:bg-accent/50 border-l border-border/50",
+                      : "text-muted-foreground/60 hover:text-foreground/80 hover:bg-muted/50 border-l border-border/50 transition-colors duration-150",
                     "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   )}
                   onClick={() => handleTabClick(fileId)}
@@ -268,8 +268,8 @@ export default function TabBar() {
                   {/* Close button - shows on hover and for active tab */}
                   <span
                     className={cn(
-                      "shrink-0 ml-0.5 inline-flex items-center justify-center h-5 w-5 rounded transition-opacity duration-100",
-                      "hover:bg-destructive/10",
+                      "shrink-0 ml-0.5 inline-flex items-center justify-center h-5 w-5 rounded transition-all duration-150",
+                      "hover:bg-destructive/10 hover:text-destructive",
                       isActive
                         ? "opacity-70 group-hover:opacity-100"
                         : "opacity-0 group-hover:opacity-70"

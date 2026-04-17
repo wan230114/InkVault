@@ -64,7 +64,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
     <div className="flex items-center justify-center h-full overflow-y-auto bg-background">
       {/* Animated gradient background */}
       <div
-        className="absolute inset-0 opacity-[0.03] pointer-events-none"
+        className="absolute inset-0 opacity-[0.07] pointer-events-none"
         style={{
           background: "radial-gradient(ellipse at 20% 50%, oklch(0.55 0.15 155) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, oklch(0.7 0.15 155) 0%, transparent 50%), radial-gradient(ellipse at 40% 80%, oklch(0.6 0.12 155) 0%, transparent 50%)",
           animation: "welcomeGradient 15s ease infinite alternate",
@@ -87,7 +87,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
           <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 mb-4">
             <PenLineIcon className="h-8 w-8 text-emerald-500" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight mb-2">
+          <h1 className="text-3xl font-bold tracking-tight mb-2">
             Welcome to Collab<span className="text-emerald-500">MD</span>
           </h1>
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
@@ -104,15 +104,15 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
           className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8"
         >
           <Card
-            className="cursor-pointer hover:bg-accent/50 hover:border-emerald-500/30 transition-all duration-200 hover:scale-[1.02] group"
+            className="cursor-pointer hover:bg-emerald-50 hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] group border border-border/50 hover:-translate-y-0.5"
             onClick={onNewFile}
           >
             <CardContent className="p-4 flex flex-col items-center text-center gap-2">
-              <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
-                <FilePlusIcon className="h-5 w-5 text-emerald-500" />
+              <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/25 group-hover:scale-110 transition-all duration-200">
+                <FilePlusIcon className="h-5 w-5 text-emerald-500 group-hover:text-emerald-600 transition-colors" />
               </div>
               <span className="text-sm font-medium">New File</span>
-              <span className="text-xs text-muted-foreground">Create a markdown file</span>
+              <span className="text-xs text-muted-foreground group-hover:text-foreground/80 transition-colors">Create a markdown file</span>
               <kbd className="text-[10px] font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground mt-0.5">
                 Ctrl+N
               </kbd>
@@ -120,15 +120,15 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
           </Card>
 
           <Card
-            className="cursor-pointer hover:bg-accent/50 hover:border-amber-500/30 transition-all duration-200 hover:scale-[1.02] group"
+            className="cursor-pointer hover:bg-amber-50 hover:border-amber-400 hover:shadow-lg hover:shadow-amber-500/10 transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] group border border-border/50 hover:-translate-y-0.5"
             onClick={onNewFolder}
           >
             <CardContent className="p-4 flex flex-col items-center text-center gap-2">
-              <div className="h-10 w-10 rounded-lg bg-amber-500/10 flex items-center justify-center group-hover:bg-amber-500/20 transition-colors">
-                <FolderPlusIcon className="h-5 w-5 text-amber-500" />
+              <div className="h-10 w-10 rounded-lg bg-amber-500/10 flex items-center justify-center group-hover:bg-amber-500/25 group-hover:scale-110 transition-all duration-200">
+                <FolderPlusIcon className="h-5 w-5 text-amber-500 group-hover:text-amber-600 transition-colors" />
               </div>
               <span className="text-sm font-medium">New Folder</span>
-              <span className="text-xs text-muted-foreground">Organize your files</span>
+              <span className="text-xs text-muted-foreground group-hover:text-foreground/80 transition-colors">Organize your files</span>
               <kbd className="text-[10px] font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground mt-0.5">
                 Ctrl+Shift+N
               </kbd>
@@ -137,10 +137,10 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Card className="cursor-default group">
+              <Card className="cursor-default group border border-border/50 hover:border-sky-500/40 hover:shadow-md hover:shadow-sky-500/5 transition-all duration-200">
                 <CardContent className="p-4 flex flex-col items-center text-center gap-2">
-                  <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center group-hover:bg-accent transition-colors">
-                    <KeyboardIcon className="h-5 w-5 text-muted-foreground" />
+                  <div className="h-10 w-10 rounded-lg bg-sky-500/10 flex items-center justify-center group-hover:bg-sky-500/20 group-hover:scale-110 transition-all duration-200">
+                    <KeyboardIcon className="h-5 w-5 text-sky-500" />
                   </div>
                   <span className="text-sm font-medium">Shortcuts</span>
                   <div className="flex flex-wrap gap-1 justify-center mt-0.5">

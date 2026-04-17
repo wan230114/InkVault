@@ -33,6 +33,9 @@ const shortcuts = [
   { keys: "Tab", description: "Insert 2 spaces" },
   { keys: "Ctrl+/", description: "Show keyboard shortcuts" },
   { keys: "Ctrl+Shift+A", description: "AI Writing Assistant" },
+  { keys: "Ctrl+Z", description: "Undo file history" },
+  { keys: "Ctrl+Shift+Z / Ctrl+Y", description: "Redo file history" },
+  { keys: "Drag & Drop", description: "Import .md files from desktop" },
   { keys: "Esc", description: "Exit Zen Mode" },
 ];
 

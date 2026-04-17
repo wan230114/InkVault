@@ -8,6 +8,12 @@ export interface Notification {
   timestamp: number;
 }
 
+export interface HistoryEntry {
+  fileId: string;
+  content: string;
+  timestamp: number;
+}
+
 export interface FolderNode {
   id: string;
   name: string;
@@ -70,6 +76,8 @@ interface EditorState {
   fileTags: Record<string, string[]>;
   tableWizardOpen: boolean;
   fileTagsDialogFileId: string | null;
+  fileHistory: HistoryEntry[];
+  historyIndex: number;
 
   // Actions
   fetchTree: () => Promise<void>;
@@ -101,6 +109,10 @@ interface EditorState {
   removeFileTag: (fileId: string, tag: string) => void;
   setTableWizardOpen: (open: boolean) => void;
   setFileTagsDialogFileId: (id: string | null) => void;
+  pushHistory: (fileId: string, content: string) => void;
+  restoreHistory: (index: number) => void;
+  undoHistory: () => void;
+  redoHistory: () => void;
   toggleStar: (fileId: string) => void;
   isStarred: (fileId: string) => boolean;
   openFile: (id: string) => void;
@@ -142,6 +154,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   fileTags: typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('collabmd-tags') || '{}') : {},
   tableWizardOpen: false,
   fileTagsDialogFileId: null,
+  fileHistory: [],
+  historyIndex: -1,
 
   fetchTree: async () => {
     try {
@@ -212,6 +226,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const unsavedFiles = new Set(get().unsavedFiles);
       unsavedFiles.delete(selectedFileId);
       set({ unsavedFiles });
+      // Push to file history on save
+      get().pushHistory(selectedFileId, activeContent);
       // Refresh file list to update timestamps
       get().fetchTree();
     } catch (error) {
@@ -504,6 +520,44 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
   setTableWizardOpen: (open: boolean) => set({ tableWizardOpen: open }),
   setFileTagsDialogFileId: (id: string | null) => set({ fileTagsDialogFileId: id }),
+  pushHistory: (fileId: string, content: string) => {
+    const state = get();
+    // Remove any entries after current index (discard redo stack)
+    const truncated = state.fileHistory.slice(0, state.historyIndex + 1);
+    // Add new entry
+    const newEntry: HistoryEntry = { fileId, content, timestamp: Date.now() };
+    const updated = [...truncated, newEntry];
+    // Keep max 50 entries (FIFO)
+    if (updated.length > 50) {
+      updated.splice(0, updated.length - 50);
+    }
+    set({ fileHistory: updated, historyIndex: updated.length - 1 });
+  },
+  restoreHistory: (index: number) => {
+    const state = get();
+    const entry = state.fileHistory[index];
+    if (entry && entry.fileId === state.selectedFileId) {
+      set({ activeContent: entry.content, historyIndex: index });
+    }
+  },
+  undoHistory: () => {
+    const state = get();
+    if (state.historyIndex > 0) {
+      const prevEntry = state.fileHistory[state.historyIndex - 1];
+      if (prevEntry && prevEntry.fileId === state.selectedFileId) {
+        set({ activeContent: prevEntry.content, historyIndex: state.historyIndex - 1 });
+      }
+    }
+  },
+  redoHistory: () => {
+    const state = get();
+    if (state.historyIndex < state.fileHistory.length - 1) {
+      const nextEntry = state.fileHistory[state.historyIndex + 1];
+      if (nextEntry && nextEntry.fileId === state.selectedFileId) {
+        set({ activeContent: nextEntry.content, historyIndex: state.historyIndex + 1 });
+      }
+    }
+  },
   toggleStar: (fileId: string) => {
     const state = get();
     const starredFiles = new Set(state.starredFiles);
