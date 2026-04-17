@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useRef, useEffect } from "react";
+import React, { useCallback, useRef, useEffect, useState } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
 import { XIcon, PlusIcon, FileTextIcon } from "lucide-react";
@@ -27,6 +27,118 @@ export default function TabBar() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const activeTabRef = useRef<HTMLButtonElement>(null);
+
+  // Drag-and-drop state
+  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [dropPosition, setDropPosition] = useState<"left" | "right">("right");
+  const touchStartRef = useRef<{ x: number; y: number; id: string } | null>(null);
+  const [isDraggingTouch, setIsDraggingTouch] = useState(false);
+  const [touchDropTarget, setTouchDropTarget] = useState<string | null>(null);
+
+  // Drag handlers
+  const handleDragStart = useCallback((e: React.DragEvent, fileId: string) => {
+    setDraggedTabId(fileId);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", fileId);
+    // Add slight delay to allow the drag image to render before applying opacity
+    requestAnimationFrame(() => {
+      (e.target as HTMLElement).style.opacity = "0.5";
+    });
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent, fileId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (draggedTabId && draggedTabId !== fileId) {
+      setDropTargetId(fileId);
+      const tabEl = e.currentTarget as HTMLElement;
+      const rect = tabEl.getBoundingClientRect();
+      const midX = rect.left + rect.width / 2;
+      setDropPosition(e.clientX < midX ? "left" : "right");
+    }
+  }, [draggedTabId]);
+
+  const handleDragEnd = useCallback((e: React.DragEvent) => {
+    (e.target as HTMLElement).style.opacity = "1";
+    setDraggedTabId(null);
+    setDropTargetId(null);
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent, targetId: string) => {
+    e.preventDefault();
+    (e.target as HTMLElement).style.opacity = "1";
+    if (!draggedTabId || draggedTabId === targetId) {
+      setDraggedTabId(null);
+      setDropTargetId(null);
+      return;
+    }
+    const store = useEditorStore.getState();
+    const fromIndex = store.openFiles.indexOf(draggedTabId);
+    const toIndex = store.openFiles.indexOf(targetId);
+    if (fromIndex !== -1 && toIndex !== -1) {
+      const adjustedToIndex = dropPosition === "right" && fromIndex < toIndex
+        ? toIndex
+        : dropPosition === "left" && fromIndex > toIndex
+        ? toIndex
+        : dropPosition === "right" && fromIndex > toIndex
+        ? toIndex + 1
+        : toIndex;
+      store.reorderTabs(fromIndex, Math.min(adjustedToIndex, store.openFiles.length - 1));
+    }
+    setDraggedTabId(null);
+    setDropTargetId(null);
+  }, [draggedTabId, dropPosition]);
+
+  // Touch drag handlers for mobile
+  const handleTouchStart = useCallback((e: React.TouchEvent, fileId: string) => {
+    const touch = e.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, id: fileId };
+    setIsDraggingTouch(false);
+    setTouchDropTarget(null);
+  }, []);
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!touchStartRef.current) return;
+    const touch = e.touches[0];
+    const dx = Math.abs(touch.clientX - touchStartRef.current.x);
+    const dy = Math.abs(touch.clientY - touchStartRef.current.y);
+    // Start drag after 10px horizontal movement
+    if (dx > 10 && dx > dy) {
+      setIsDraggingTouch(true);
+      setDraggedTabId(touchStartRef.current.id);
+      // Find the tab under the touch point
+      const tabButtons = document.querySelectorAll('[data-tab-id]');
+      tabButtons.forEach((btn) => {
+        const rect = btn.getBoundingClientRect();
+        if (touch.clientX >= rect.left && touch.clientX <= rect.right) {
+          const id = (btn as HTMLElement).dataset.tabId;
+          if (id && id !== touchStartRef.current.id) {
+            setTouchDropTarget(id);
+            setDropTargetId(id);
+            const midX = rect.left + rect.width / 2;
+            setDropPosition(touch.clientX < midX ? "left" : "right");
+          }
+        }
+      });
+    }
+  }, []);
+
+  const handleTouchEnd = useCallback(() => {
+    if (isDraggingTouch && draggedTabId && touchDropTarget) {
+      const store = useEditorStore.getState();
+      const fromIndex = store.openFiles.indexOf(draggedTabId);
+      const toIndex = store.openFiles.indexOf(touchDropTarget);
+      if (fromIndex !== -1 && toIndex !== -1) {
+        store.reorderTabs(fromIndex, toIndex);
+      }
+    }
+    setDraggedTabId(null);
+    setDropTargetId(null);
+    setTouchDropTarget(null);
+    setIsDraggingTouch(false);
+    touchStartRef.current = null;
+  }, [isDraggingTouch, draggedTabId, touchDropTarget]);
 
   // Scroll active tab into view
   useEffect(() => {
@@ -115,7 +227,23 @@ export default function TabBar() {
                   )}
                   onClick={() => handleTabClick(fileId)}
                   onMouseDown={(e) => handleTabMiddleClick(e, fileId)}
+                  draggable
+                  data-tab-id={fileId}
+                  onDragStart={(e) => handleDragStart(e, fileId)}
+                  onDragOver={(e) => handleDragOver(e, fileId)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, fileId)}
+                  onTouchStart={(e) => handleTouchStart(e, fileId)}
+                  onTouchMove={handleTouchMove}
+                  onTouchEnd={handleTouchEnd}
                 >
+                  {/* Drop indicator line */}
+                  {dropTargetId === fileId && draggedTabId !== fileId && (
+                    <span className={cn(
+                      "absolute top-0 bottom-0 w-0.5 bg-emerald-500 z-10",
+                      dropPosition === "left" ? "left-0" : "right-0"
+                    )} />
+                  )}
                   {/* Unsaved indicator dot */}
                   <span
                     className={cn(
@@ -140,7 +268,7 @@ export default function TabBar() {
                   {/* Close button - shows on hover and for active tab */}
                   <span
                     className={cn(
-                      "shrink-0 ml-0.5 flex items-center justify-center h-5 w-5 rounded transition-opacity duration-100",
+                      "shrink-0 ml-0.5 inline-flex items-center justify-center h-5 w-5 rounded transition-opacity duration-100",
                       "hover:bg-destructive/10",
                       isActive
                         ? "opacity-70 group-hover:opacity-100"

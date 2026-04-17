@@ -235,7 +235,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
           <div
             key={i}
             className={cn(
-              "text-xs leading-6 font-mono transition-all duration-200",
+              "text-xs leading-[1.6] font-mono transition-all duration-200",
               i + 1 === activeLine
                 ? "text-emerald-500 font-semibold active-line-number"
                 : "text-muted-foreground/60"

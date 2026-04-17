@@ -20,6 +20,7 @@ import {
   CodeIcon,
   FileIcon,
   EyeIcon,
+  PrinterIcon,
 } from "lucide-react";
 
 type ExportFormat = "markdown" | "html" | "plaintext";
@@ -281,6 +282,19 @@ export default function ExportDialog({
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-2 pt-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => {
+              onOpenChange(false);
+              setTimeout(() => window.print(), 100);
+            }}
+            disabled={!activeContent.trim()}
+          >
+            <PrinterIcon className="h-3.5 w-3.5" />
+            Print
+          </Button>
           <Button
             variant="outline"
             size="sm"

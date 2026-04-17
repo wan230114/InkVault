@@ -398,3 +398,123 @@ button:focus-visible,
 [data-resizable-panel] {
   transition: width 0.15s ease;
 }
+
+/* Print styles */
+@media print {
+  /* Hide all UI chrome */
+  header,
+  .editor-textarea,
+  [role="toolbar"],
+  [data-slot="tab-bar"],
+  [data-slot="breadcrumb"],
+  [data-slot="status-bar"],
+  footer,
+  [data-slot="file-tree"],
+  [data-slot="toc"],
+  [data-slot="find-replace"],
+  [data-slot="zen-toolbar"],
+  [data-slot="writing-goals"],
+  [data-radix-popper-content-wrapper],
+  [data-radix-dialog-overlay],
+  [data-radix-dialog-content],
+  .sheet-overlay,
+  .sheet-content,
+  button,
+  nav {
+    display: none !important;
+  }
+
+  /* Reset layout */
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+    color: black !important;
+  }
+
+  #root, main, .h-screen, .flex.flex-col {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  [data-panel-group-direction] {
+    display: block !important;
+  }
+
+  [data-resizable-panel] {
+    width: auto !important;
+    max-width: 100% !important;
+    flex: none !important;
+    overflow: visible !important;
+  }
+
+  [data-resizable-handle],
+  [data-resizable-handle] * {
+    display: none !important;
+  }
+
+  /* Show only the markdown preview content */
+  .markdown-preview {
+    overflow: visible !important;
+    padding: 0 !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+
+  .markdown-preview article {
+    max-width: 100% !important;
+  }
+
+  .markdown-preview h1:first-child::before {
+    display: none;
+  }
+
+  /* Print title */
+  .markdown-preview article::before {
+    content: attr(data-print-title);
+    display: block;
+    font-size: 0.8rem;
+    color: #666;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #ddd;
+  }
+
+  /* Page margins */
+  @page {
+    margin: 2cm;
+  }
+
+  /* Prevent page breaks inside elements */
+  .markdown-preview h1,
+  .markdown-preview h2,
+  .markdown-preview h3 {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  .markdown-preview pre,
+  .markdown-preview blockquote,
+  .markdown-preview table {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Code blocks get a border when printed */
+  .markdown-preview pre {
+    border: 1px solid #ddd;
+    background: #f5f5f5 !important;
+  }
+
+  .markdown-preview pre * {
+    color: #333 !important;
+  }
+
+  /* Links show URL */
+  .markdown-preview a[href]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.8em;
+    color: #666;
+  }
+}

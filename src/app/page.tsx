@@ -31,6 +31,7 @@ import SearchDialog from "@/components/editor/search-dialog";
 import VersionHistory from "@/components/editor/version-history";
 import ExportDialog from "@/components/editor/export-dialog";
 import WritingGoals from "@/components/editor/writing-goals";
+import NotificationCenter from "@/components/editor/notification-center";
 import { generateTOC } from "@/lib/generate-toc";
 import { Button } from "@/components/ui/button";
 import {
@@ -230,6 +231,9 @@ export default function HomePage() {
       autoSaveRef.current = setTimeout(async () => {
         try {
           await useEditorStore.getState().saveContent();
+          const state = useEditorStore.getState();
+          const fileName = state.files.find((f) => f.id === state.selectedFileId)?.name || "File";
+          useEditorStore.getState().addNotification("save", `Saved "${fileName}"`, state.selectedFileId || undefined);
           toast.success("Saved", { duration: 1500 });
         } catch {
           toast.error("Failed to save");
@@ -315,7 +319,11 @@ export default function HomePage() {
   const handleNewFile = useCallback(
     (folderId: string | null, name?: string) => {
       if (name) {
-        useEditorStore.getState().createFile(name, folderId);
+        useEditorStore.getState().createFile(name, folderId).then((file) => {
+          if (file) {
+            useEditorStore.getState().addNotification("create", `Created "${file.name}"`, file.id);
+          }
+        });
       } else {
         setNewItemType("file");
         setNewItemFolderId(folderId);
@@ -328,7 +336,11 @@ export default function HomePage() {
   const handleNewFolder = useCallback(
     (folderId: string | null, name?: string) => {
       if (name) {
-        useEditorStore.getState().createFolder(name, folderId);
+        useEditorStore.getState().createFolder(name, folderId).then((folder) => {
+          if (folder) {
+            useEditorStore.getState().addNotification("create", `Created folder "${folder.name}"`);
+          }
+        });
       } else {
         setNewItemType("folder");
         setNewItemFolderId(folderId);
@@ -346,6 +358,7 @@ export default function HomePage() {
         } else {
           await useEditorStore.getState().renameFolder(id, name);
         }
+        useEditorStore.getState().addNotification("rename", `Renamed ${type} to "${name}"`, type === "file" ? id : undefined);
         toast.success(`Renamed to "${name}"`);
       } catch {
         toast.error("Failed to rename");
@@ -379,6 +392,7 @@ export default function HomePage() {
       } else {
         await useEditorStore.getState().deleteFolder(deleteItem.id);
       }
+      useEditorStore.getState().addNotification("delete", `Deleted "${deleteItem.name}"`);
       toast.success(`Deleted "${deleteItem.name}"`);
     } catch {
       toast.error("Failed to delete");
@@ -390,6 +404,11 @@ export default function HomePage() {
 
   const handleMove = useCallback(
     (id: string, type: "file" | "folder") => {
+      const store = useEditorStore.getState();
+      const itemName = type === "file"
+        ? store.files.find((f) => f.id === id)?.name
+        : store.folders.find((f) => f.id === id)?.name;
+      // We'll add the notification after the move completes
       setMoveItem({ id, type });
       setMoveDialogOpen(true);
     },
@@ -727,6 +746,7 @@ export default function HomePage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <NotificationCenter />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

@@ -9,6 +9,7 @@ import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { useTheme } from "next-themes";
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import MermaidRenderer from "@/components/editor/mermaid-renderer";
 
 // Parse headings to generate IDs
 function useHeadingIds(content: string) {
@@ -190,6 +191,11 @@ function MarkdownPreviewInner({
               const { children, className, node, ref, ...rest } = props;
               const match = /language-(\w+)/.exec(className || "");
               const codeText = String(children);
+
+              // Check for mermaid language
+              if (match && match[1] === "mermaid") {
+                return <MermaidRenderer code={codeText} isDark={isDark} />;
+              }
 
               return match ? (
                 <CodeBlock

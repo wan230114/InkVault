@@ -77,7 +77,7 @@ function FolderItem({
         <ContextMenuTrigger asChild>
           <div
             className={cn(
-              "flex items-center gap-1 px-2 py-1.5 my-px cursor-pointer rounded-sm hover:bg-accent hover:scale-[1.01] text-sm group transition-all duration-150",
+              "flex items-center gap-1 px-3 py-1.5 my-px cursor-pointer rounded-sm hover:bg-accent/50 hover:scale-[1.01] text-sm group transition-all duration-150",
               depth > 0 && "pl-" + Math.min(depth * 4, 16)
             )}
             style={{ paddingLeft: `${depth * 12 + 8}px` }}
@@ -219,10 +219,10 @@ function FileItem({
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "flex items-center gap-1 px-2 py-1.5 my-px cursor-pointer rounded-sm text-sm group transition-all duration-150",
+            "flex items-center gap-1 px-3 py-1.5 my-px cursor-pointer rounded-sm text-sm group transition-all duration-150",
             isSelected
               ? "bg-emerald-500/15 text-foreground border-l-2 border-emerald-500 scale-[1.01]"
-              : "hover:bg-accent/80 hover:scale-[1.01] border-l-2 border-transparent hover:border-emerald-500/30"
+              : "hover:bg-accent/50 hover:scale-[1.01] border-l-2 border-transparent hover:border-emerald-500/30"
           )}
           style={{ paddingLeft: `${depth * 12 + 20}px` }}
           onClick={() => selectFile(file.id)}
@@ -429,8 +429,8 @@ export default function FileTree({
         {/* Favorites section */}
         {starredFilesList.length > 0 && !search && (
           <div className="mb-1">
-            <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              <StarIcon className="h-3 w-3 text-amber-400 fill-current" />
+            <div className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider">
+              <StarIcon className="h-3.5 w-3.5 text-amber-400 fill-current" />
               <span>Favorites</span>
             </div>
             {starredFilesList.map((file) => (

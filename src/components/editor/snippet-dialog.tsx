@@ -24,6 +24,7 @@ import {
   ContactIcon,
   CheckSquareIcon,
   SearchIcon,
+  GitBranchIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -637,6 +638,14 @@ We will...
 ---
 *Last updated: {date}*
 `,
+  },
+  {
+    name: "Mermaid Flowchart",
+    description: "A simple flowchart diagram using Mermaid syntax",
+    category: "Technical",
+    icon: <GitBranchIcon className="h-5 w-5" />,
+    preview: "```mermaid\ngraph TD\n    A[Start] --> B{Decision}\n    B -->|Yes| C[Action]",
+    content: "# Flowchart\n\n```mermaid\ngraph TD\n    A[Start] --> B{Is it ready?}\n    B -->|Yes| C[Deploy to Production]\n    B -->|No| D[Run Tests]\n    D --> E{Tests Pass?}\n    E -->|Yes| C\n    E -->|No| F[Fix Issues]\n    F --> D\n    C --> G[Done!]\n```\n",
   },
 ];
 

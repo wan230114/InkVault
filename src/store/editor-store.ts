@@ -1,5 +1,13 @@
 import { create } from "zustand";
 
+export interface Notification {
+  id: string;
+  type: 'save' | 'create' | 'delete' | 'rename' | 'move';
+  message: string;
+  fileId?: string;
+  timestamp: number;
+}
+
 export interface FolderNode {
   id: string;
   name: string;
@@ -54,6 +62,7 @@ interface EditorState {
   tocVisible: boolean;
   zenMode: boolean;
   starredFiles: Set<string>;
+  notifications: Notification[];
 
   // Actions
   fetchTree: () => Promise<void>;
@@ -85,6 +94,9 @@ interface EditorState {
   closeAllTabs: () => void;
   startRename: (id: string) => void;
   clearRename: () => void;
+  reorderTabs: (fromIndex: number, toIndex: number) => void;
+  addNotification: (type: Notification['type'], message: string, fileId?: string) => void;
+  clearNotifications: () => void;
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -107,6 +119,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   tocVisible: true,
   zenMode: false,
   starredFiles: new Set<string>(JSON.parse(typeof window !== 'undefined' ? localStorage.getItem('collabmd-starred') || '[]' : '[]')),
+  notifications: [],
 
   fetchTree: async () => {
     try {
@@ -516,6 +529,30 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   clearRename: () => {
     set({ renamingId: null });
+  },
+
+  reorderTabs: (fromIndex: number, toIndex: number) => {
+    const state = get();
+    const newOpenFiles = [...state.openFiles];
+    const [moved] = newOpenFiles.splice(fromIndex, 1);
+    newOpenFiles.splice(toIndex, 0, moved);
+    set({ openFiles: newOpenFiles });
+  },
+
+  addNotification: (type: Notification['type'], message: string, fileId?: string) => {
+    const state = get();
+    const notification: Notification = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type,
+      message,
+      fileId,
+      timestamp: Date.now(),
+    };
+    set({ notifications: [notification, ...state.notifications].slice(0, 20) });
+  },
+
+  clearNotifications: () => {
+    set({ notifications: [] });
   },
 }));
 

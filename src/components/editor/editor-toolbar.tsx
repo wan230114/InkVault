@@ -292,7 +292,7 @@ export default function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      <Separator orientation="vertical" className="h-5" />
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
 
       {/* File name */}
       <div className="flex items-center gap-2 min-w-0 flex-shrink-0">
@@ -305,7 +305,7 @@ export default function EditorToolbar({
         )}
       </div>
 
-      <Separator orientation="vertical" className="h-5" />
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
 
       {/* Save */}
       <Tooltip>
@@ -394,7 +394,7 @@ export default function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      <Separator orientation="vertical" className="h-5" />
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
 
       {/* Sync scroll toggle */}
       <Tooltip>
@@ -442,7 +442,7 @@ export default function EditorToolbar({
         </Tooltip>
       )}
 
-      <Separator orientation="vertical" className="h-5" />
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
 
       {/* View mode toggle */}
       <div className="flex items-center gap-0.5 bg-muted rounded-md p-0.5">
@@ -636,7 +636,7 @@ export default function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      <Separator orientation="vertical" className="h-5" />
+      <Separator orientation="vertical" className="h-5 mx-1.5" />
 
       {/* Shortcuts help */}
       <Tooltip>
