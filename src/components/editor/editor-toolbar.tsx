@@ -28,6 +28,9 @@ import {
   UploadIcon,
   StrikethroughIcon,
   HelpCircleIcon,
+  Link2Icon,
+  UnlinkIcon,
+  ListIcon as TocIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -97,6 +100,10 @@ export default function EditorToolbar({
     setSidebarOpen,
     createFile,
     setActiveContent,
+    syncScroll,
+    setSyncScroll,
+    tocVisible,
+    setTocVisible,
   } = useEditorStore();
 
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -234,6 +241,9 @@ export default function EditorToolbar({
     },
   ];
 
+  // Whether to show TOC toggle (only in preview/split mode)
+  const showTocToggle = viewMode === "preview" || viewMode === "split";
+
   return (
     <div className="flex items-center gap-1 px-2 py-1.5 border-b bg-background/80 backdrop-blur-sm">
       {/* Sidebar toggle */}
@@ -358,6 +368,54 @@ export default function EditorToolbar({
           Export as .md
         </TooltipContent>
       </Tooltip>
+
+      <Separator orientation="vertical" className="h-5" />
+
+      {/* Sync scroll toggle */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "h-8 w-8",
+              syncScroll && "bg-accent text-accent-foreground"
+            )}
+            onClick={() => setSyncScroll(!syncScroll)}
+          >
+            {syncScroll ? (
+              <Link2Icon className="h-4 w-4" />
+            ) : (
+              <UnlinkIcon className="h-4 w-4 text-muted-foreground" />
+            )}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          {syncScroll ? "Scroll Sync: On" : "Scroll Sync: Off"}
+        </TooltipContent>
+      </Tooltip>
+
+      {/* TOC toggle - only visible in split/preview */}
+      {showTocToggle && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn(
+                "h-8 w-8",
+                tocVisible && "bg-accent text-accent-foreground"
+              )}
+              onClick={() => setTocVisible(!tocVisible)}
+            >
+              <TocIcon className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            Table of Contents
+          </TooltipContent>
+        </Tooltip>
+      )}
 
       <Separator orientation="vertical" className="h-5" />
 

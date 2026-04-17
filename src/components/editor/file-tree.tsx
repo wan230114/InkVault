@@ -396,7 +396,7 @@ export default function FileTree({
       <div className="flex-1 overflow-y-auto px-1 pb-2">
         {rootFolders.length === 0 && rootFiles.length === 0 && !search && (
           <div className="text-center py-8 text-muted-foreground text-sm">
-            <FileTextIcon className="h-8 w-8 mx-auto mb-2 opacity-40" />
+            <FileTextIcon className="h-8 w-8 mx-auto mb-2 opacity-40 animate-float" />
             <p>No files yet</p>
             <p className="text-xs mt-1">
               Create a file to get started

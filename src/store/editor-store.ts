@@ -42,9 +42,15 @@ interface EditorState {
   cursorPosition: CursorPosition;
   selectionLength: number;
 
+  // Tab management
+  openFiles: string[];
+  unsavedFiles: Set<string>;
+
   // UI
   sidebarOpen: boolean;
   viewMode: ViewMode;
+  syncScroll: boolean;
+  tocVisible: boolean;
 
   // Actions
   fetchTree: () => Promise<void>;
@@ -65,6 +71,12 @@ interface EditorState {
   toggleFolder: (id: string) => void;
   setSidebarOpen: (open: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
+  setSyncScroll: (sync: boolean) => void;
+  setTocVisible: (visible: boolean) => void;
+  openFile: (id: string) => void;
+  closeFile: (id: string) => void;
+  closeOtherTabs: (id: string) => void;
+  closeAllTabs: () => void;
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -78,8 +90,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   isLoading: false,
   cursorPosition: { line: 1, col: 1 },
   selectionLength: 0,
+  openFiles: [],
+  unsavedFiles: new Set<string>(),
   sidebarOpen: true,
   viewMode: "split",
+  syncScroll: true,
+  tocVisible: true,
 
   fetchTree: async () => {
     try {
@@ -107,7 +123,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return;
     }
 
-    set({ isLoading: true, selectedFileId: id });
+    // Add to openFiles if not already there, reorder to end
+    const openFiles = [...state.openFiles.filter((fId) => fId !== id), id];
+    set({ isLoading: true, selectedFileId: id, openFiles });
     try {
       const res = await fetch(`/api/files/${id}`);
       const file = await res.json();
@@ -117,6 +135,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         isDirty: false,
         isLoading: false,
       });
+      // Remove from unsaved since we just loaded
+      const unsavedFiles = new Set(state.unsavedFiles);
+      unsavedFiles.delete(id);
+      set({ unsavedFiles });
     } catch (error) {
       console.error("Failed to select file:", error);
       set({ isLoading: false });
@@ -134,6 +156,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         body: JSON.stringify({ content: activeContent }),
       });
       set({ isDirty: false, savedContent: activeContent });
+      // Remove from unsaved set
+      const unsavedFiles = new Set(get().unsavedFiles);
+      unsavedFiles.delete(selectedFileId);
+      set({ unsavedFiles });
       // Refresh file list to update timestamps
       get().fetchTree();
     } catch (error) {
@@ -143,10 +169,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setActiveContent: (content: string) => {
     const state = get();
+    const isDirty = content !== state.savedContent;
     set({
       activeContent: content,
-      isDirty: content !== state.savedContent,
+      isDirty,
     });
+    // Track unsaved files per tab
+    if (state.selectedFileId) {
+      const unsavedFiles = new Set(state.unsavedFiles);
+      if (isDirty) {
+        unsavedFiles.add(state.selectedFileId);
+      } else {
+        unsavedFiles.delete(state.selectedFileId);
+      }
+      set({ unsavedFiles });
+    }
   },
 
   createFile: async (name: string, folderId?: string | null) => {
@@ -214,9 +251,34 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   deleteFile: async (id: string) => {
     const state = get();
+    // Remove from openFiles
+    const openFiles = state.openFiles.filter((fId) => fId !== id);
+    const unsavedFiles = new Set(state.unsavedFiles);
+    unsavedFiles.delete(id);
+
     if (state.selectedFileId === id) {
-      set({ selectedFileId: null, activeContent: "", savedContent: "", isDirty: false });
+      // Switch to adjacent tab
+      const currentIdx = state.openFiles.indexOf(id);
+      let nextFileId: string | null = null;
+      if (openFiles.length > 0) {
+        const nextIdx = Math.min(currentIdx, openFiles.length - 1);
+        nextFileId = openFiles[nextIdx];
+      }
+      set({
+        selectedFileId: nextFileId,
+        openFiles,
+        unsavedFiles,
+        activeContent: "",
+        savedContent: "",
+        isDirty: false,
+      });
+      if (nextFileId) {
+        await get().selectFile(nextFileId);
+      }
+    } else {
+      set({ openFiles, unsavedFiles });
     }
+
     try {
       await fetch(`/api/files/${id}`, { method: "DELETE" });
       await get().fetchTree();
@@ -240,8 +302,33 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return false;
     };
 
+    // Remove all files in this folder from openFiles
+    const filesInFolder = state.files.filter((f) => isFileInFolder(f.id, id));
+    const folderFileIds = new Set(filesInFolder.map((f) => f.id));
+    const openFiles = state.openFiles.filter((fId) => !folderFileIds.has(fId));
+    const unsavedFiles = new Set(state.unsavedFiles);
+    folderFileIds.forEach((fid) => unsavedFiles.delete(fid));
+
     if (state.selectedFileId && isFileInFolder(state.selectedFileId, id)) {
-      set({ selectedFileId: null, activeContent: "", savedContent: "", isDirty: false });
+      const currentIdx = state.openFiles.indexOf(state.selectedFileId);
+      let nextFileId: string | null = null;
+      if (openFiles.length > 0) {
+        const nextIdx = Math.min(currentIdx, openFiles.length - 1);
+        nextFileId = openFiles[nextIdx];
+      }
+      set({
+        selectedFileId: nextFileId,
+        openFiles,
+        unsavedFiles,
+        activeContent: "",
+        savedContent: "",
+        isDirty: false,
+      });
+      if (nextFileId) {
+        await get().selectFile(nextFileId);
+      }
+    } else {
+      set({ openFiles, unsavedFiles });
     }
 
     try {
@@ -326,6 +413,68 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setSelectionLength: (len: number) => set({ selectionLength: len }),
   setSidebarOpen: (open: boolean) => set({ sidebarOpen: open }),
   setViewMode: (mode: ViewMode) => set({ viewMode: mode }),
+  setSyncScroll: (sync: boolean) => set({ syncScroll: sync }),
+  setTocVisible: (visible: boolean) => set({ tocVisible: visible }),
+
+  openFile: (id: string) => {
+    const state = get();
+    const openFiles = [...state.openFiles.filter((fId) => fId !== id), id];
+    set({ openFiles });
+  },
+
+  closeFile: (id: string) => {
+    const state = get();
+    const openFiles = state.openFiles.filter((fId) => fId !== id);
+    const unsavedFiles = new Set(state.unsavedFiles);
+    unsavedFiles.delete(id);
+
+    if (state.selectedFileId === id) {
+      const currentIdx = state.openFiles.indexOf(id);
+      let nextFileId: string | null = null;
+      if (openFiles.length > 0) {
+        const nextIdx = Math.min(currentIdx, openFiles.length - 1);
+        nextFileId = openFiles[nextIdx];
+      }
+      set({ openFiles, unsavedFiles });
+      if (nextFileId) {
+        get().selectFile(nextFileId);
+      } else {
+        set({
+          selectedFileId: null,
+          activeContent: "",
+          savedContent: "",
+          isDirty: false,
+        });
+      }
+    } else {
+      set({ openFiles, unsavedFiles });
+    }
+  },
+
+  closeOtherTabs: (id: string) => {
+    const state = get();
+    const openFiles = [id];
+    const unsavedFiles = new Set(state.unsavedFiles);
+    // Keep unsaved state only for the remaining tab
+    if (!state.isDirty || state.selectedFileId !== id) {
+      unsavedFiles.delete(id);
+    }
+    set({ openFiles, unsavedFiles });
+    if (state.selectedFileId !== id) {
+      get().selectFile(id);
+    }
+  },
+
+  closeAllTabs: () => {
+    set({
+      openFiles: [],
+      unsavedFiles: new Set<string>(),
+      selectedFileId: null,
+      activeContent: "",
+      savedContent: "",
+      isDirty: false,
+    });
+  },
 }));
 
 export type { CursorPosition };

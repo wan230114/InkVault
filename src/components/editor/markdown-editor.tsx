@@ -17,17 +17,53 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
     isLoading,
     setCursorPosition,
     setSelectionLength,
+    syncScroll,
   } = useEditorStore();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const [activeLine, setActiveLine] = useState(1);
+  const isSyncingRef = useRef(false);
 
-  // Sync scroll between editor and line numbers
+  // Sync scroll between editor and line numbers + preview
   const handleScroll = useCallback(() => {
     if (textareaRef.current && lineNumbersRef.current) {
       lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
     }
-  }, []);
+
+    // Sync scroll to preview
+    if (!syncScroll || isSyncingRef.current) return;
+    isSyncingRef.current = true;
+
+    const editor = textareaRef.current;
+    if (!editor) {
+      isSyncingRef.current = false;
+      return;
+    }
+
+    // Find the preview container via the page-level ref
+    const scrollPercent =
+      editor.scrollHeight - editor.clientHeight > 0
+        ? editor.scrollTop / (editor.scrollHeight - editor.clientHeight)
+        : 0;
+
+    const previewEl = document.querySelector(".markdown-preview") as HTMLDivElement | null;
+    if (previewEl) {
+      const previewMaxScroll = previewEl.scrollHeight - previewEl.clientHeight;
+      previewEl.scrollTop = scrollPercent * previewMaxScroll;
+    }
+
+    requestAnimationFrame(() => {
+      isSyncingRef.current = false;
+    });
+  }, [syncScroll]);
+
+  // Listen for external scroll sync requests
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      // This is a no-op, just to make the effect depend on syncScroll
+    });
+    return () => observer.disconnect();
+  }, [syncScroll]);
 
   // Track cursor position and selection
   const updateCursorInfo = useCallback(() => {
@@ -180,6 +216,13 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   const lines = activeContent.split("\n");
   const lineCount = lines.length;
 
+  // Expose textarea ref for parent
+  React.useEffect(() => {
+    if (textareaRef.current) {
+      (textareaRef.current as any).__isEditorTextarea = true;
+    }
+  }, []);
+
   return (
     <div className="relative flex h-full overflow-hidden">
       {/* Line numbers */}
@@ -218,7 +261,8 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         className={cn(
           "flex-1 resize-none bg-transparent p-3 pt-3 font-mono text-sm leading-6 focus:outline-none",
           "placeholder:text-muted-foreground/50",
-          !selectedFileId && "text-muted-foreground"
+          !selectedFileId && "text-muted-foreground",
+          "focus:border-l-2 focus:border-l-emerald-500/60"
         )}
         style={{
           backgroundImage: "repeating-linear-gradient(transparent, transparent 1.5rem, oklch(0.7 0 0 / 6%) 1.5rem, oklch(0.7 0 0 / 6%) 1.5rem)",

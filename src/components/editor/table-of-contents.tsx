@@ -1,0 +1,175 @@
+"use client";
+
+import React, { useMemo, useEffect, useState, useCallback, useRef } from "react";
+import { useEditorStore } from "@/store/editor-store";
+import { cn } from "@/lib/utils";
+import { ListIcon, ChevronRightIcon } from "lucide-react";
+
+interface TocHeading {
+  id: string;
+  level: number;
+  text: string;
+}
+
+export default function TableOfContents() {
+  const { activeContent, tocVisible, setTocVisible } = useEditorStore();
+  const [activeId, setActiveId] = useState<string>("");
+  const [collapsed, setCollapsed] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  // Parse headings from markdown
+  const headings = useMemo<TocHeading[]>(() => {
+    if (!activeContent.trim()) return [];
+    const regex = /^#{1,6}\s+(.+)$/gm;
+    const result: TocHeading[] = [];
+    let match;
+    const idCounters: Record<string, number> = {};
+    while ((match = regex.exec(activeContent)) !== null) {
+      const level = match[0].indexOf("#") + 1;
+      const text = match[1].trim();
+      // Create a slug-like id
+      const baseSlug = text
+        .toLowerCase()
+        .replace(/[^\w\s-]/g, "")
+        .replace(/\s+/g, "-");
+      idCounters[baseSlug] = (idCounters[baseSlug] || 0) + 1;
+      const id = idCounters[baseSlug] > 1 ? `${baseSlug}-${idCounters[baseSlug]}` : baseSlug;
+      result.push({ id, level, text });
+    }
+    return result;
+  }, [activeContent]);
+
+  // IntersectionObserver to track active heading
+  useEffect(() => {
+    if (observerRef.current) {
+      observerRef.current.disconnect();
+    }
+
+    // Find all headings in the preview
+    const previewEl = document.querySelector(".markdown-preview");
+    if (!previewEl || headings.length === 0) return;
+
+    const headingElements = previewEl.querySelectorAll("h1, h2, h3, h4, h5, h6");
+    if (headingElements.length === 0) return;
+
+    // Assign IDs to heading elements so we can scroll to them
+    headingElements.forEach((el, idx) => {
+      if (headings[idx]) {
+        el.id = headings[idx].id;
+      }
+    });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Find the first heading that is intersecting from the top
+        const visibleEntries = entries.filter((e) => e.isIntersecting);
+        if (visibleEntries.length > 0) {
+          // Use the first visible one that's closest to the top
+          const topEntry = visibleEntries.reduce((a, b) =>
+            a.boundingClientRect.top < b.boundingClientRect.top ? a : b
+          );
+          setActiveId(topEntry.target.id);
+        }
+      },
+      {
+        root: previewEl,
+        rootMargin: "-64px 0px -70% 0px",
+        threshold: 0,
+      }
+    );
+
+    headingElements.forEach((el) => observer.observe(el));
+    observerRef.current = observer;
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [headings, activeContent]);
+
+  const scrollToHeading = useCallback(
+    (id: string) => {
+      const previewEl = document.querySelector(".markdown-preview");
+      if (!previewEl) return;
+
+      // Ensure heading has the id
+      const headingsInPreview = previewEl.querySelectorAll("h1, h2, h3, h4, h5, h6");
+      headingsInPreview.forEach((el, idx) => {
+        if (headings[idx]) {
+          el.id = headings[idx].id;
+        }
+      });
+
+      const target = document.getElementById(id);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    },
+    [headings]
+  );
+
+  if (headings.length === 0) return null;
+
+  const minLevel = Math.min(...headings.map((h) => h.level));
+
+  return (
+    <div
+      className={cn(
+        "w-48 shrink-0 border-l bg-background flex flex-col transition-all duration-200",
+        !tocVisible && "w-0 border-l-0 overflow-hidden"
+      )}
+      ref={containerRef}
+    >
+      {/* TOC Header */}
+      <div className="flex items-center justify-between px-3 py-2 border-b shrink-0">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <ListIcon className="h-3.5 w-3.5" />
+          <span>Outline</span>
+          <span className="text-[10px] font-normal bg-muted px-1.5 py-0.5 rounded-full">
+            {headings.length}
+          </span>
+        </div>
+        <button
+          className="h-5 w-5 flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+          onClick={() => setTocVisible(!tocVisible)}
+          title="Toggle TOC"
+        >
+          <ChevronRightIcon
+            className={cn(
+              "h-3.5 w-3.5 transition-transform duration-200",
+              !tocVisible && "rotate-180"
+            )}
+          />
+        </button>
+      </div>
+
+      {/* TOC List */}
+      {tocVisible && (
+        <div className="flex-1 overflow-y-auto py-2 px-2">
+          {headings.map((heading) => {
+            const indent = (heading.level - minLevel) * 12;
+            const isActive = activeId === heading.id;
+
+            return (
+              <button
+                key={heading.id}
+                className={cn(
+                  "w-full text-left px-2 py-1 text-xs rounded-sm truncate transition-colors duration-100",
+                  "hover:text-emerald-500 hover:bg-emerald-500/5",
+                  isActive
+                    ? "text-emerald-500 font-medium bg-emerald-500/5"
+                    : "text-muted-foreground"
+                )}
+                style={{ paddingLeft: `${indent + 8}px` }}
+                onClick={() => scrollToHeading(heading.id)}
+                title={heading.text}
+              >
+                {heading.text}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

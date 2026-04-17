@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useRef, useEffect, useState } from "react";
+import React, { useCallback, useRef, useEffect, useState, useMemo } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -19,6 +19,8 @@ import WelcomeScreen from "@/components/editor/welcome-screen";
 import DeleteConfirmDialog from "@/components/editor/delete-confirm-dialog";
 import StatusBar from "@/components/editor/status-bar";
 import ShortcutsDialog from "@/components/editor/shortcuts-dialog";
+import TabBar from "@/components/editor/tab-bar";
+import TableOfContents from "@/components/editor/table-of-contents";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -26,14 +28,119 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
   SunIcon,
   MoonIcon,
   PenLineIcon,
+  MenuIcon,
+  FolderIcon,
+  ChevronRightIcon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+
 // Track active content for auto-save dependency
 function useActiveContent() {
   const activeContent = useEditorStore((s) => s.activeContent);
   return activeContent;
+}
+
+// Breadcrumb component
+function Breadcrumb() {
+  const { selectedFileId, files, folders, selectFile, setSidebarOpen } = useEditorStore();
+
+  const breadcrumbItems = useMemo(() => {
+    if (!selectedFileId) return [];
+    const file = files.find((f) => f.id === selectedFileId);
+    if (!file) return [];
+
+    const path: Array<{ id: string | null; name: string; type: "root" | "folder" | "file" }> = [];
+
+    // Build folder path
+    if (file.folderId) {
+      const folderChain: Array<{ id: string; name: string }> = [];
+      let currentId: string | null = file.folderId;
+
+      while (currentId) {
+        const folder = folders.find((f) => f.id === currentId);
+        if (folder) {
+          folderChain.unshift({ id: folder.id, name: folder.name });
+          currentId = folder.parentId;
+        } else {
+          break;
+        }
+      }
+
+      for (const folder of folderChain) {
+        path.push({ id: folder.id, name: folder.name, type: "folder" });
+      }
+    }
+
+    // Add file
+    path.push({ id: file.id, name: file.name, type: "file" });
+
+    return path;
+  }, [selectedFileId, files, folders]);
+
+  if (breadcrumbItems.length === 0) return null;
+
+  return (
+    <div className="flex items-center gap-1 px-3 py-1 text-xs overflow-x-auto border-b bg-muted/20 shrink-0 scrollbar-none"
+      style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+    >
+      {/* Root segment */}
+      <button
+        className="flex items-center gap-0.5 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        onClick={() => {
+          selectFile(null);
+          setSidebarOpen(true);
+        }}
+      >
+        <FolderIcon className="h-3 w-3" />
+        <span>Root</span>
+      </button>
+
+      {breadcrumbItems.map((item, idx) => (
+        <React.Fragment key={`${item.type}-${item.id}-${idx}`}>
+          <ChevronRightIcon className="h-3 w-3 text-muted-foreground/40 shrink-0" />
+          {item.type === "file" ? (
+            <span className="text-foreground font-medium truncate shrink-0">
+              {item.name}
+            </span>
+          ) : (
+            <button
+              className="text-muted-foreground hover:text-foreground transition-colors truncate shrink-0"
+              onClick={() => setSidebarOpen(true)}
+            >
+              {item.name}
+            </button>
+          )}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+// Media query hook for mobile detection using useSyncExternalStore
+function useIsMobile() {
+  const subscribe = useCallback((callback: () => void) => {
+    const mql = window.matchMedia("(max-width: 767px)");
+    mql.addEventListener("change", callback);
+    return () => mql.removeEventListener("change", callback);
+  }, []);
+
+  const getSnapshot = useCallback(() => {
+    return window.matchMedia("(max-width: 767px)").matches;
+  }, []);
+
+  const getServerSnapshot = useCallback(() => {
+    return false;
+  }, []);
+
+  return React.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
 export default function HomePage() {
@@ -47,11 +154,22 @@ export default function HomePage() {
     files,
     cursorPosition,
     selectionLength,
+    openFiles,
+    tocVisible,
   } = useEditorStore();
 
   const { theme, setTheme } = useTheme();
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [mounted, setMounted] = useState(false);
+  const isMobile = useIsMobile();
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+
+  // On mobile, close sheet when a file is selected
+  useEffect(() => {
+    if (isMobile && selectedFileId) {
+      setMobileSheetOpen(false);
+    }
+  }, [selectedFileId, isMobile]);
 
   // Fix hydration mismatch: wait until client mounts to render theme icon
   useEffect(() => {
@@ -355,11 +473,39 @@ export default function HomePage() {
     return () => clearInterval(interval);
   }, []);
 
+  // Determine if we show the welcome screen or editor
+  const showWelcome = !selectedFileId && openFiles.length === 0;
+
+  // Show breadcrumb only when a file is selected
+  const showBreadcrumb = !!selectedFileId;
+
+  // Show TOC in preview/split mode
+  const showToc = (viewMode === "preview" || viewMode === "split") && tocVisible && selectedFileId;
+
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-background">
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-2 border-b bg-background/95 backdrop-blur-sm">
         <div className="flex items-center gap-3">
+          {/* Mobile hamburger menu */}
+          {isMobile && (
+            <Sheet open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden">
+                  <MenuIcon className="h-4 w-4" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 p-0">
+                <FileTree
+                  onNewFile={handleNewFile}
+                  onNewFolder={handleNewFolder}
+                  onRename={handleRename}
+                  onDelete={handleDeleteRequest}
+                  onMove={handleMove}
+                />
+              </SheetContent>
+            </Sheet>
+          )}
           <div className="flex items-center gap-2">
             <div className="h-7 w-7 rounded-lg bg-emerald-500 flex items-center justify-center">
               <PenLineIcon className="h-4 w-4 text-white" />
@@ -399,8 +545,8 @@ export default function HomePage() {
       {/* Main Content */}
       <main className="flex-1 flex overflow-hidden">
         <ResizablePanelGroup direction="horizontal">
-          {/* Sidebar */}
-          {sidebarOpen && (
+          {/* Sidebar - hidden on mobile */}
+          {sidebarOpen && !isMobile && (
             <>
               <ResizablePanel
                 defaultSize={20}
@@ -421,8 +567,8 @@ export default function HomePage() {
           )}
 
           {/* Editor Area */}
-          <ResizablePanel defaultSize={sidebarOpen ? 80 : 100}>
-            {!selectedFileId ? (
+          <ResizablePanel defaultSize={sidebarOpen && !isMobile ? 80 : 100}>
+            {showWelcome ? (
               /* Welcome screen when no file selected */
               <WelcomeScreen
                 onNewFile={() => handleNewFile(null)}
@@ -438,16 +584,25 @@ export default function HomePage() {
                   onOpenShortcuts={() => setShortcutsDialogOpen(true)}
                 />
 
+                {/* Tab Bar */}
+                <TabBar />
+
+                {/* Breadcrumb */}
+                {showBreadcrumb && <Breadcrumb />}
+
                 {/* Editor + Preview */}
-                <div className="flex-1 overflow-hidden">
+                <div className="flex-1 overflow-hidden flex">
                   {viewMode === "editor" && (
-                    <div className="h-full editor-textarea">
+                    <div className="h-full flex-1 editor-textarea">
                       <MarkdownEditor onInsertLink={handleInsertLink} />
                     </div>
                   )}
                   {viewMode === "preview" && (
-                    <div className="h-full">
-                      <MarkdownPreview />
+                    <div className="h-full flex-1 flex">
+                      <div className="flex-1 min-w-0">
+                        <MarkdownPreview />
+                      </div>
+                      {showToc && <TableOfContents />}
                     </div>
                   )}
                   {viewMode === "split" && (
@@ -459,8 +614,11 @@ export default function HomePage() {
                       </ResizablePanel>
                       <ResizableHandle withHandle />
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full">
-                          <MarkdownPreview />
+                        <div className="h-full flex">
+                          <div className="flex-1 min-w-0">
+                            <MarkdownPreview />
+                          </div>
+                          {showToc && <TableOfContents />}
                         </div>
                       </ResizablePanel>
                     </ResizablePanelGroup>
