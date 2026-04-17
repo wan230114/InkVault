@@ -10,7 +10,14 @@ interface MarkdownEditorProps {
 }
 
 export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
-  const { activeContent, setActiveContent, selectedFileId, isLoading } = useEditorStore();
+  const {
+    activeContent,
+    setActiveContent,
+    selectedFileId,
+    isLoading,
+    setCursorPosition,
+    setSelectionLength,
+  } = useEditorStore();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const [activeLine, setActiveLine] = useState(1);
@@ -22,28 +29,33 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
     }
   }, []);
 
-  // Track active line (cursor position)
-  const handleSelect = useCallback(() => {
+  // Track cursor position and selection
+  const updateCursorInfo = useCallback(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
     const text = textarea.value.substring(0, textarea.selectionStart);
-    const line = text.split("\n").length;
+    const lines = text.split("\n");
+    const line = lines.length;
+    const col = lines[lines.length - 1].length + 1;
+    setCursorPosition({ line, col });
     setActiveLine(line);
-  }, []);
+    setSelectionLength(textarea.selectionEnd - textarea.selectionStart);
+  }, [setCursorPosition, setSelectionLength]);
+
+  const handleSelect = useCallback(() => {
+    updateCursorInfo();
+  }, [updateCursorInfo]);
 
   // Update active line on content change
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       setActiveContent(e.target.value);
-      // Recalculate active line
-      const textarea = textareaRef.current;
-      if (textarea) {
-        const text = textarea.value.substring(0, textarea.selectionStart);
-        const line = text.split("\n").length;
-        setActiveLine(line);
-      }
+      // Recalculate cursor info
+      requestAnimationFrame(() => {
+        updateCursorInfo();
+      });
     },
-    [setActiveContent]
+    [setActiveContent, updateCursorInfo]
   );
 
   // Handle paste events for image upload
@@ -109,6 +121,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         // Set cursor position after state update
         requestAnimationFrame(() => {
           textarea.selectionStart = textarea.selectionEnd = start + 2;
+          updateCursorInfo();
         });
       }
 
@@ -135,6 +148,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         requestAnimationFrame(() => {
           textarea.selectionStart = start + 2;
           textarea.selectionEnd = start + 2 + selectedText.length;
+          updateCursorInfo();
         });
       }
 
@@ -155,10 +169,11 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         requestAnimationFrame(() => {
           textarea.selectionStart = start + 1;
           textarea.selectionEnd = start + 1 + selectedText.length;
+          updateCursorInfo();
         });
       }
     },
-    [setActiveContent]
+    [setActiveContent, updateCursorInfo]
   );
 
   // Lines count for line numbers
@@ -170,15 +185,16 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       {/* Line numbers */}
       <div
         ref={lineNumbersRef}
-        className="flex-shrink-0 w-12 bg-muted/30 border-r overflow-hidden text-right pr-2 pt-3 select-none"
+        className="flex-shrink-0 w-14 bg-muted/30 border-r overflow-hidden text-right pr-3 pt-3 select-none"
+        style={{ fontVariantNumeric: "tabular-nums" }}
       >
         {Array.from({ length: lineCount }, (_, i) => (
           <div
             key={i}
             className={cn(
-              "text-xs leading-6 font-mono transition-colors duration-100",
+              "text-xs leading-6 font-mono transition-all duration-200",
               i + 1 === activeLine
-                ? "text-emerald-500 font-semibold"
+                ? "text-emerald-500 font-semibold active-line-number"
                 : "text-muted-foreground/60"
             )}
           >
@@ -194,6 +210,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         onChange={handleChange}
         onSelect={handleSelect}
         onClick={handleSelect}
+        onKeyUp={handleSelect}
         onScroll={handleScroll}
         onPaste={handlePaste}
         onDrop={handleDrop}

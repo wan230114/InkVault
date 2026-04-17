@@ -257,3 +257,52 @@
 .active-line {
   background-color: oklch(0.55 0.15 155 / 8%);
 }
+
+/* Active line number pulse animation */
+.active-line-number {
+  animation: linePulse 2s ease-in-out infinite;
+}
+
+@keyframes linePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+/* Welcome screen gradient animation */
+@keyframes welcomeGradient {
+  0% {
+    background-position: 0% 0%, 100% 0%, 50% 100%;
+  }
+  100% {
+    background-position: 100% 100%, 0% 100%, 50% 0%;
+  }
+}
+
+/* Resizable handle styling */
+[data-panel-group-direction="horizontal"] > [data-resizable-handle] {
+  position: relative;
+}
+
+[data-panel-group-direction="horizontal"] > [data-resizable-handle][data-resizable-handle-active] {
+  background-color: oklch(0.55 0.15 155 / 15%);
+}
+
+[data-resizable-handle] > [data-resizable-handle-indicator] {
+  width: 3px;
+  background-color: oklch(0.7 0 0 / 20%);
+  border-radius: 2px;
+  transition: background-color 0.2s ease, width 0.2s ease;
+}
+
+[data-resizable-handle]:hover > [data-resizable-handle-indicator] {
+  width: 4px;
+  background-color: oklch(0.55 0.15 155 / 40%);
+}
+
+.dark [data-resizable-handle] > [data-resizable-handle-indicator] {
+  background-color: oklch(0.5 0 0 / 25%);
+}
+
+.dark [data-resizable-handle]:hover > [data-resizable-handle-indicator] {
+  background-color: oklch(0.65 0.15 155 / 50%);
+}

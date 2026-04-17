@@ -22,6 +22,11 @@ export interface FileInfo {
 
 export type ViewMode = "editor" | "preview" | "split";
 
+interface CursorPosition {
+  line: number;
+  col: number;
+}
+
 interface EditorState {
   // File tree
   folders: FolderNode[];
@@ -34,6 +39,8 @@ interface EditorState {
   savedContent: string;
   isDirty: boolean;
   isLoading: boolean;
+  cursorPosition: CursorPosition;
+  selectionLength: number;
 
   // UI
   sidebarOpen: boolean;
@@ -44,6 +51,8 @@ interface EditorState {
   selectFile: (id: string | null) => Promise<void>;
   saveContent: () => Promise<void>;
   setActiveContent: (content: string) => void;
+  setCursorPosition: (pos: CursorPosition) => void;
+  setSelectionLength: (len: number) => void;
   createFile: (name: string, folderId?: string | null) => Promise<FileInfo | null>;
   createFolder: (name: string, parentId?: string | null) => Promise<FolderNode | null>;
   renameFile: (id: string, name: string) => Promise<void>;
@@ -67,6 +76,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   savedContent: "",
   isDirty: false,
   isLoading: false,
+  cursorPosition: { line: 1, col: 1 },
+  selectionLength: 0,
   sidebarOpen: true,
   viewMode: "split",
 
@@ -311,6 +322,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({ expandedFolders: newExpanded });
   },
 
+  setCursorPosition: (pos: CursorPosition) => set({ cursorPosition: pos }),
+  setSelectionLength: (len: number) => set({ selectionLength: len }),
   setSidebarOpen: (open: boolean) => set({ sidebarOpen: open }),
   setViewMode: (mode: ViewMode) => set({ viewMode: mode }),
 }));
+
+export type { CursorPosition };

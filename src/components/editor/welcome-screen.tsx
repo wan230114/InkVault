@@ -10,9 +10,11 @@ import {
   KeyboardIcon,
   FileTextIcon,
   ClockIcon,
+  UploadIcon,
+  DownloadIcon,
+  Columns2Icon,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -40,7 +42,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
     { keys: "Ctrl + I", description: "Italic" },
     { keys: "Ctrl + N", description: "New File" },
     { keys: "Ctrl + P", description: "Toggle View" },
-    { keys: "Tab", description: "Insert Indent" },
+    { keys: "Ctrl + /", description: "Shortcuts" },
   ];
 
   const formatRelativeTime = (dateStr: string) => {
@@ -60,11 +62,20 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
 
   return (
     <div className="flex items-center justify-center h-full overflow-y-auto bg-background">
+      {/* Animated gradient background */}
+      <div
+        className="absolute inset-0 opacity-[0.03] pointer-events-none"
+        style={{
+          background: "radial-gradient(ellipse at 20% 50%, oklch(0.55 0.15 155) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, oklch(0.7 0.15 155) 0%, transparent 50%), radial-gradient(ellipse at 40% 80%, oklch(0.6 0.12 155) 0%, transparent 50%)",
+          animation: "welcomeGradient 15s ease infinite alternate",
+        }}
+      />
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
-        className="max-w-lg w-full px-6 py-12"
+        className="relative max-w-lg w-full px-6 py-12"
       >
         {/* Logo and heading */}
         <motion.div
@@ -93,7 +104,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
           className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8"
         >
           <Card
-            className="cursor-pointer hover:bg-accent/50 hover:border-emerald-500/30 transition-colors group"
+            className="cursor-pointer hover:bg-accent/50 hover:border-emerald-500/30 transition-all duration-200 hover:scale-[1.02] group"
             onClick={onNewFile}
           >
             <CardContent className="p-4 flex flex-col items-center text-center gap-2">
@@ -102,11 +113,14 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
               </div>
               <span className="text-sm font-medium">New File</span>
               <span className="text-xs text-muted-foreground">Create a markdown file</span>
+              <kbd className="text-[10px] font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground mt-0.5">
+                Ctrl+N
+              </kbd>
             </CardContent>
           </Card>
 
           <Card
-            className="cursor-pointer hover:bg-accent/50 hover:border-amber-500/30 transition-colors group"
+            className="cursor-pointer hover:bg-accent/50 hover:border-amber-500/30 transition-all duration-200 hover:scale-[1.02] group"
             onClick={onNewFolder}
           >
             <CardContent className="p-4 flex flex-col items-center text-center gap-2">
@@ -115,6 +129,9 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
               </div>
               <span className="text-sm font-medium">New Folder</span>
               <span className="text-xs text-muted-foreground">Organize your files</span>
+              <kbd className="text-[10px] font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground mt-0.5">
+                Ctrl+Shift+N
+              </kbd>
             </CardContent>
           </Card>
 
@@ -136,6 +153,9 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
                       </span>
                     ))}
                   </div>
+                  <kbd className="text-[10px] font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground mt-0.5">
+                    Ctrl+/
+                  </kbd>
                 </CardContent>
               </Card>
             </TooltipTrigger>
@@ -151,6 +171,36 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
               </div>
             </TooltipContent>
           </Tooltip>
+        </motion.div>
+
+        {/* Getting started steps */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.25 }}
+          className="mb-8"
+        >
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+            Getting Started
+          </h2>
+          <div className="space-y-2">
+            {[
+              { icon: <FilePlusIcon className="h-3.5 w-3.5 text-emerald-500" />, text: "Create a new markdown file or import an existing one" },
+              { icon: <Columns2Icon className="h-3.5 w-3.5 text-emerald-500" />, text: "Use split view to edit and preview side by side" },
+              { icon: <UploadIcon className="h-3.5 w-3.5 text-emerald-500" />, text: "Paste or drop images to auto-upload and link them" },
+              { icon: <DownloadIcon className="h-3.5 w-3.5 text-emerald-500" />, text: "Export your work as .md files anytime" },
+            ].map((step, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-2.5 text-xs text-muted-foreground px-2 py-1.5 rounded-md hover:bg-muted/50 transition-colors"
+              >
+                <span className="flex items-center justify-center h-5 w-5 rounded bg-emerald-500/10 shrink-0">
+                  {step.icon}
+                </span>
+                {step.text}
+              </div>
+            ))}
+          </div>
         </motion.div>
 
         {/* Recent files */}

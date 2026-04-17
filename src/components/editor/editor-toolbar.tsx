@@ -3,6 +3,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import { useEditorStore, type ViewMode } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import {
   SaveIcon,
   EyeIcon,
@@ -24,6 +25,9 @@ import {
   PanelLeftCloseIcon,
   PanelLeftIcon,
   DownloadIcon,
+  UploadIcon,
+  StrikethroughIcon,
+  HelpCircleIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,17 +36,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 interface EditorToolbarProps {
   onInsertAtCursor: (text: string) => void;
   onRequestImageUpload: () => void;
   onExport?: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -85,6 +84,7 @@ export default function EditorToolbar({
   onInsertAtCursor,
   onRequestImageUpload,
   onExport,
+  onOpenShortcuts,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -95,7 +95,12 @@ export default function EditorToolbar({
     setViewMode,
     sidebarOpen,
     setSidebarOpen,
+    createFile,
+    setActiveContent,
   } = useEditorStore();
+
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
 
   const selectedFile = files.find((f) => f.id === selectedFileId);
 
@@ -110,7 +115,43 @@ export default function EditorToolbar({
     await saveContent();
   }, [saveContent]);
 
-  const toolButtons: ToolbarButtonProps[] = [
+  // Import markdown file
+  const handleImport = useCallback(async () => {
+    importInputRef.current?.click();
+  }, []);
+
+  const handleImportChange = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const fileInput = e.target.files;
+      if (!fileInput || fileInput.length === 0) return;
+
+      setImporting(true);
+      try {
+        for (const file of Array.from(fileInput)) {
+          const text = await file.text();
+          const fileName = file.name.replace(/\.(md|markdown|txt)$/, "") + ".md";
+          const newFile = await createFile(fileName);
+          if (newFile) {
+            setActiveContent(text);
+            toast.success(`Imported "${file.name}"`);
+          } else {
+            toast.error(`Failed to import "${file.name}"`);
+          }
+        }
+      } catch {
+        toast.error("Failed to read file");
+      } finally {
+        setImporting(false);
+        if (importInputRef.current) {
+          importInputRef.current.value = "";
+        }
+      }
+    },
+    [createFile, setActiveContent]
+  );
+
+  // Group 1: Text formatting
+  const textFormattingButtons: ToolbarButtonProps[] = [
     {
       icon: <BoldIcon className="h-4 w-4" />,
       label: "Bold",
@@ -129,15 +170,14 @@ export default function EditorToolbar({
       onClick: () => insert("`code`", 1),
     },
     {
-      icon: <LinkIcon className="h-4 w-4" />,
-      label: "Link",
-      onClick: () => insert("[link text](url)", 1),
+      icon: <StrikethroughIcon className="h-4 w-4" />,
+      label: "Strikethrough",
+      onClick: () => insert("~~text~~", 2),
     },
-    {
-      icon: <ImageIcon className="h-4 w-4" />,
-      label: "Image",
-      onClick: onRequestImageUpload,
-    },
+  ];
+
+  // Group 2: Headings
+  const headingButtons: ToolbarButtonProps[] = [
     {
       icon: <Heading1Icon className="h-4 w-4" />,
       label: "Heading 1",
@@ -152,6 +192,20 @@ export default function EditorToolbar({
       icon: <Heading3Icon className="h-4 w-4" />,
       label: "Heading 3",
       onClick: () => insert("### Heading 3\n", 4),
+    },
+  ];
+
+  // Group 3: Insert
+  const insertButtons: ToolbarButtonProps[] = [
+    {
+      icon: <LinkIcon className="h-4 w-4" />,
+      label: "Link",
+      onClick: () => insert("[link text](url)", 1),
+    },
+    {
+      icon: <ImageIcon className="h-4 w-4" />,
+      label: "Image",
+      onClick: onRequestImageUpload,
     },
     {
       icon: <ListIcon className="h-4 w-4" />,
@@ -239,16 +293,53 @@ export default function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      <Separator orientation="vertical" className="h-5" />
+      <Separator orientation="vertical" className="h-5 mx-1" />
 
-      {/* Formatting tools */}
-      <div className="flex items-center gap-0.5 flex-wrap">
-        {toolButtons.map((btn) => (
+      {/* Group 1: Text formatting */}
+      <div className="flex items-center gap-0.5">
+        {textFormattingButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
       </div>
 
-      <Separator orientation="vertical" className="h-5" />
+      <Separator orientation="vertical" className="h-5 mx-1" />
+
+      {/* Group 2: Headings */}
+      <div className="flex items-center gap-0.5">
+        {headingButtons.map((btn) => (
+          <ToolbarButton key={btn.label} {...btn} />
+        ))}
+      </div>
+
+      <Separator orientation="vertical" className="h-5 mx-1" />
+
+      {/* Group 3: Insert */}
+      <div className="flex items-center gap-0.5">
+        {insertButtons.map((btn) => (
+          <ToolbarButton key={btn.label} {...btn} />
+        ))}
+      </div>
+
+      {/* Spacer to push right-side buttons */}
+      <div className="flex-1" />
+
+      {/* Import */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={handleImport}
+            disabled={importing}
+          >
+            <UploadIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Import .md File
+        </TooltipContent>
+      </Tooltip>
 
       {/* Export */}
       <Tooltip>
@@ -297,6 +388,38 @@ export default function EditorToolbar({
           </Tooltip>
         ))}
       </div>
+
+      <Separator orientation="vertical" className="h-5" />
+
+      {/* Shortcuts help */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={onOpenShortcuts}
+          >
+            <HelpCircleIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Keyboard Shortcuts
+          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+            Ctrl+/
+          </kbd>
+        </TooltipContent>
+      </Tooltip>
+
+      {/* Hidden file input for import */}
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".md,.markdown,.txt"
+        multiple
+        className="hidden"
+        onChange={handleImportChange}
+      />
     </div>
   );
 }

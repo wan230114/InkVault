@@ -76,7 +76,7 @@ function FolderItem({
         <ContextMenuTrigger asChild>
           <div
             className={cn(
-              "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm hover:bg-accent text-sm group transition-colors",
+              "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm hover:bg-accent hover:scale-[1.01] text-sm group transition-all duration-150",
               depth > 0 && "pl-" + Math.min(depth * 4, 16)
             )}
             style={{ paddingLeft: `${depth * 12 + 8}px` }}
@@ -217,10 +217,10 @@ function FileItem({
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-all duration-150",
+            "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-all duration-200",
             isSelected
-              ? "bg-emerald-500/10 text-foreground border-l-2 border-emerald-500"
-              : "hover:bg-accent/50 border-l-2 border-transparent hover:border-emerald-500/30"
+              ? "bg-emerald-500/10 text-foreground border-l-2 border-emerald-500 scale-[1.01]"
+              : "hover:bg-accent/50 hover:scale-[1.01] border-l-2 border-transparent hover:border-emerald-500/30"
           )}
           style={{ paddingLeft: `${depth * 12 + 20}px` }}
           onClick={() => selectFile(file.id)}
@@ -336,14 +336,14 @@ export default function FileTree({
         <div className="flex gap-0.5">
           <button
             onClick={() => startCreate("file")}
-            className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
+            className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors duration-150"
             title="New File (Ctrl+N)"
           >
             <PlusIcon className="h-4 w-4" />
           </button>
           <button
             onClick={() => startCreate("folder")}
-            className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
+            className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors duration-150"
             title="New Folder (Ctrl+Shift+N)"
           >
             <FolderIcon className="h-4 w-4" />

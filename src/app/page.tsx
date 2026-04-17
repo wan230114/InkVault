@@ -18,6 +18,7 @@ import NewItemDialog from "@/components/editor/new-item-dialog";
 import WelcomeScreen from "@/components/editor/welcome-screen";
 import DeleteConfirmDialog from "@/components/editor/delete-confirm-dialog";
 import StatusBar from "@/components/editor/status-bar";
+import ShortcutsDialog from "@/components/editor/shortcuts-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -44,10 +45,18 @@ export default function HomePage() {
     activeContent,
     isDirty,
     files,
+    cursorPosition,
+    selectionLength,
   } = useEditorStore();
 
   const { theme, setTheme } = useTheme();
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  // Fix hydration mismatch: wait until client mounts to render theme icon
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Auto-save
   const content = useActiveContent();
@@ -98,6 +107,9 @@ export default function HomePage() {
     name: string;
     type: "file" | "folder";
   } | null>(null);
+
+  // Shortcuts dialog state
+  const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -308,6 +320,11 @@ export default function HomePage() {
         const nextMode = modes[(currentIndex + 1) % modes.length];
         store.setViewMode(nextMode);
       }
+      // Ctrl+/: Show shortcuts
+      if ((e.ctrlKey || e.metaKey) && e.key === "/") {
+        e.preventDefault();
+        setShortcutsDialogOpen(true);
+      }
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -361,10 +378,14 @@ export default function HomePage() {
                 className="h-8 w-8"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               >
-                {theme === "dark" ? (
-                  <SunIcon className="h-4 w-4" />
+                {mounted ? (
+                  theme === "dark" ? (
+                    <SunIcon className="h-4 w-4" />
+                  ) : (
+                    <MoonIcon className="h-4 w-4" />
+                  )
                 ) : (
-                  <MoonIcon className="h-4 w-4" />
+                  <div className="h-4 w-4" />
                 )}
               </Button>
             </TooltipTrigger>
@@ -414,6 +435,7 @@ export default function HomePage() {
                   onInsertAtCursor={insertAtCursor}
                   onRequestImageUpload={handleRequestImageUpload}
                   onExport={handleExport}
+                  onOpenShortcuts={() => setShortcutsDialogOpen(true)}
                 />
 
                 {/* Editor + Preview */}
@@ -450,6 +472,8 @@ export default function HomePage() {
                   content={activeContent}
                   isDirty={isDirty}
                   selectedFileId={selectedFileId}
+                  cursorPosition={cursorPosition}
+                  selectionLength={selectionLength}
                 />
               </div>
             )}
@@ -486,6 +510,10 @@ export default function HomePage() {
         itemName={deleteItem?.name || ""}
         itemType={deleteItem?.type || "file"}
         onConfirm={handleDeleteConfirm}
+      />
+      <ShortcutsDialog
+        open={shortcutsDialogOpen}
+        onOpenChange={setShortcutsDialogOpen}
       />
 
       {/* Footer */}
