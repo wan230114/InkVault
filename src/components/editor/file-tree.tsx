@@ -1,0 +1,436 @@
+"use client";
+
+import React, { useState, useRef, useCallback, useEffect } from "react";
+import { useEditorStore } from "@/store/editor-store";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+  ContextMenuShortcut,
+} from "@/components/ui/context-menu";
+import { Input } from "@/components/ui/input";
+import {
+  FolderIcon,
+  FolderOpenIcon,
+  FileTextIcon,
+  ChevronRightIcon,
+  PlusIcon,
+  SearchIcon,
+  FileIcon,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface FolderItemProps {
+  folder: ReturnType<typeof useEditorStore.getState>["folders"][number];
+  depth: number;
+  onNewFile: (folderId: string | null) => void;
+  onNewFolder: (folderId: string | null) => void;
+  onRename: (id: string, name: string, type: "file" | "folder") => void;
+  onDelete: (id: string, type: "file" | "folder") => void;
+  onMove: (id: string, type: "file" | "folder") => void;
+}
+
+function FolderItem({
+  folder,
+  depth,
+  onNewFile,
+  onNewFolder,
+  onRename,
+  onDelete,
+  onMove,
+}: FolderItemProps) {
+  const {
+    selectedFileId,
+    expandedFolders,
+    toggleFolder,
+    selectFile,
+    files,
+  } = useEditorStore();
+
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState(folder.name);
+  const renameRef = useRef<HTMLInputElement>(null);
+
+  const isExpanded = expandedFolders.has(folder.id);
+  const folderFiles = files.filter((f) => f.folderId === folder.id);
+
+  useEffect(() => {
+    if (isRenaming && renameRef.current) {
+      renameRef.current.focus();
+      renameRef.current.select();
+    }
+  }, [isRenaming]);
+
+  const handleRenameSubmit = useCallback(() => {
+    if (renameValue.trim() && renameValue !== folder.name) {
+      onRename(folder.id, renameValue.trim(), "folder");
+    }
+    setIsRenaming(false);
+  }, [renameValue, folder.name, folder.id, onRename]);
+
+  return (
+    <div>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <div
+            className={cn(
+              "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm hover:bg-accent text-sm group transition-colors",
+              depth > 0 && "pl-" + Math.min(depth * 4, 16)
+            )}
+            style={{ paddingLeft: `${depth * 12 + 8}px` }}
+            onClick={() => toggleFolder(folder.id)}
+          >
+            <ChevronRightIcon
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200",
+                isExpanded && "rotate-90"
+              )}
+            />
+            {isExpanded ? (
+              <FolderOpenIcon className="h-4 w-4 shrink-0 text-amber-500" />
+            ) : (
+              <FolderIcon className="h-4 w-4 shrink-0 text-amber-500/70" />
+            )}
+            {isRenaming ? (
+              <Input
+                ref={renameRef}
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                onBlur={handleRenameSubmit}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleRenameSubmit();
+                  if (e.key === "Escape") {
+                    setRenameValue(folder.name);
+                    setIsRenaming(false);
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
+                className="h-6 text-sm px-1 py-0 border-primary"
+              />
+            ) : (
+              <span className="truncate flex-1">{folder.name}</span>
+            )}
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem onClick={() => onNewFile(folder.id)}>
+            <PlusIcon className="mr-2 h-4 w-4" />
+            New File
+            <ContextMenuShortcut>Ctrl+N</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => onNewFolder(folder.id)}>
+            <FolderIcon className="mr-2 h-4 w-4" />
+            New Folder
+            <ContextMenuShortcut>Ctrl+Shift+N</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={() => { setRenameValue(folder.name); setIsRenaming(true); }}>
+            Rename
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => onMove(folder.id, "folder")}>
+            Move
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            variant="destructive"
+            onClick={() => onDelete(folder.id, "folder")}
+          >
+            Delete
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+
+      {isExpanded && (
+        <div>
+          {folder.children.map((child) => (
+            <FolderItem
+              key={child.id}
+              folder={child}
+              depth={depth + 1}
+              onNewFile={onNewFile}
+              onNewFolder={onNewFolder}
+              onRename={onRename}
+              onDelete={onDelete}
+              onMove={onMove}
+            />
+          ))}
+          {folderFiles.map((file) => (
+            <FileItem
+              key={file.id}
+              file={file}
+              depth={depth + 1}
+              onRename={onRename}
+              onDelete={onDelete}
+              onMove={onMove}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FileItem({
+  file,
+  depth,
+  onRename,
+  onDelete,
+  onMove,
+}: {
+  file: ReturnType<typeof useEditorStore.getState>["files"][number];
+  depth: number;
+  onRename: (id: string, name: string, type: "file" | "folder") => void;
+  onDelete: (id: string, type: "file" | "folder") => void;
+  onMove: (id: string, type: "file" | "folder") => void;
+}) {
+  const { selectedFileId, selectFile } = useEditorStore();
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState(file.name);
+  const renameRef = useRef<HTMLInputElement>(null);
+
+  const isSelected = selectedFileId === file.id;
+
+  useEffect(() => {
+    if (isRenaming && renameRef.current) {
+      renameRef.current.focus();
+      renameRef.current.select();
+    }
+  }, [isRenaming]);
+
+  const handleRenameSubmit = useCallback(() => {
+    if (renameValue.trim() && renameValue !== file.name) {
+      onRename(file.id, renameValue.trim(), "file");
+    }
+    setIsRenaming(false);
+  }, [renameValue, file.name, file.id, onRename]);
+
+  // Get icon based on extension
+  const getIcon = () => {
+    if (file.name.endsWith(".md")) return <FileTextIcon className="h-4 w-4 shrink-0 text-emerald-500" />;
+    return <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />;
+  };
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          className={cn(
+            "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-colors",
+            isSelected
+              ? "bg-accent text-accent-foreground"
+              : "hover:bg-accent/50"
+          )}
+          style={{ paddingLeft: `${depth * 12 + 22}px` }}
+          onClick={() => selectFile(file.id)}
+        >
+          {getIcon()}
+          {isRenaming ? (
+            <Input
+              ref={renameRef}
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onBlur={handleRenameSubmit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleRenameSubmit();
+                if (e.key === "Escape") {
+                  setRenameValue(file.name);
+                  setIsRenaming(false);
+                }
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="h-6 text-sm px-1 py-0 border-primary"
+            />
+          ) : (
+            <span className="truncate flex-1">{file.name}</span>
+          )}
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onClick={() => { setRenameValue(file.name); setIsRenaming(true); }}>
+          Rename
+        </ContextMenuItem>
+        <ContextMenuItem onClick={() => onMove(file.id, "file")}>
+          Move
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          variant="destructive"
+          onClick={() => onDelete(file.id, "file")}
+        >
+          Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+export default function FileTree({
+  onNewFile,
+  onNewFolder,
+  onRename,
+  onDelete,
+  onMove,
+}: {
+  onNewFile: (folderId: string | null) => void;
+  onNewFolder: (folderId: string | null) => void;
+  onRename: (id: string, name: string, type: "file" | "folder") => void;
+  onDelete: (id: string, type: "file" | "folder") => void;
+  onMove: (id: string, type: "file" | "folder") => void;
+}) {
+  const { folders, files, fetchTree } = useEditorStore();
+  const [search, setSearch] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [createType, setCreateType] = useState<"file" | "folder">("file");
+  const [createValue, setCreateValue] = useState("");
+  const createRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fetchTree();
+  }, [fetchTree]);
+
+  useEffect(() => {
+    if (isCreating && createRef.current) {
+      createRef.current.focus();
+    }
+  }, [isCreating]);
+
+  const rootFolders = folders;
+  const rootFiles = files.filter((f) => !f.folderId);
+
+  // Simple filter
+  const filterItems = (items: typeof folders | typeof files) => {
+    if (!search.trim()) return items;
+    const lower = search.toLowerCase();
+    return (items as any[]).filter((item: any) =>
+      item.name.toLowerCase().includes(lower)
+    );
+  };
+
+  const handleCreateSubmit = useCallback(() => {
+    if (createValue.trim()) {
+      if (createType === "file") {
+        onNewFile(null);
+      } else {
+        onNewFolder(null);
+      }
+    }
+    setIsCreating(false);
+    setCreateValue("");
+  }, [createValue, createType, onNewFile, onNewFolder]);
+
+  const startCreate = (type: "file" | "folder") => {
+    setCreateType(type);
+    setIsCreating(true);
+    setCreateValue("");
+  };
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <div className="p-3 border-b flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          Explorer
+        </h2>
+        <div className="flex gap-0.5">
+          <button
+            onClick={() => startCreate("file")}
+            className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
+            title="New File (Ctrl+N)"
+          >
+            <PlusIcon className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => startCreate("folder")}
+            className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
+            title="New Folder (Ctrl+Shift+N)"
+          >
+            <FolderIcon className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Search */}
+      <div className="px-3 py-2">
+        <div className="relative">
+          <SearchIcon className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            placeholder="Search files..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-7 h-8 text-sm"
+          />
+        </div>
+      </div>
+
+      {/* Create input */}
+      {isCreating && (
+        <div className="px-3 pb-2">
+          <Input
+            ref={createRef}
+            placeholder={createType === "file" ? "New file name..." : "New folder name..."}
+            value={createValue}
+            onChange={(e) => setCreateValue(e.target.value)}
+            onBlur={handleCreateSubmit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                if (createValue.trim()) {
+                  if (createType === "file") onNewFile(null, createValue.trim());
+                  else onNewFolder(null, createValue.trim());
+                }
+                setIsCreating(false);
+                setCreateValue("");
+              }
+              if (e.key === "Escape") {
+                setIsCreating(false);
+                setCreateValue("");
+              }
+            }}
+            className="h-7 text-sm"
+          />
+        </div>
+      )}
+
+      {/* Tree */}
+      <div className="flex-1 overflow-y-auto px-1 pb-2">
+        {rootFolders.length === 0 && rootFiles.length === 0 && !search && (
+          <div className="text-center py-8 text-muted-foreground text-sm">
+            <FileTextIcon className="h-8 w-8 mx-auto mb-2 opacity-40" />
+            <p>No files yet</p>
+            <p className="text-xs mt-1">
+              Create a file to get started
+            </p>
+          </div>
+        )}
+        {filterItems(rootFolders).map((folder) => (
+          <FolderItem
+            key={folder.id}
+            folder={folder}
+            depth={0}
+            onNewFile={onNewFile}
+            onNewFolder={onNewFolder}
+            onRename={onRename}
+            onDelete={onDelete}
+            onMove={onMove}
+          />
+        ))}
+        {filterItems(rootFiles).map((file) => (
+          <FileItem
+            key={file.id}
+            file={file}
+            depth={0}
+            onRename={onRename}
+            onDelete={onDelete}
+            onMove={onMove}
+          />
+        ))}
+        {search && filterItems(rootFolders).length === 0 && filterItems(rootFiles).length === 0 && (
+          <p className="text-sm text-muted-foreground text-center py-4">
+            No results found
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

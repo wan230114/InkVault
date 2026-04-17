@@ -1,0 +1,191 @@
+"use client";
+
+import React, { useCallback, useRef, useEffect, useState } from "react";
+import { useEditorStore } from "@/store/editor-store";
+import { cn } from "@/lib/utils";
+import { Loader2Icon } from "lucide-react";
+
+interface MarkdownEditorProps {
+  onInsertLink: (link: string) => void;
+}
+
+export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
+  const { activeContent, setActiveContent, selectedFileId, isLoading } = useEditorStore();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lineNumbersRef = useRef<HTMLDivElement>(null);
+
+  // Sync scroll between editor and line numbers
+  const handleScroll = useCallback(() => {
+    if (textareaRef.current && lineNumbersRef.current) {
+      lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
+    }
+  }, []);
+
+  // Handle paste events for image upload
+  const handlePaste = useCallback(
+    async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith("image/")) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file && selectedFileId) {
+            const store = useEditorStore.getState();
+            const mdLink = await store.uploadAttachment(selectedFileId, file);
+            if (mdLink) {
+              onInsertLink(mdLink);
+            }
+          }
+          break;
+        }
+      }
+    },
+    [selectedFileId, onInsertLink]
+  );
+
+  // Handle drop events for image upload
+  const handleDrop = useCallback(
+    async (e: React.DragEvent<HTMLTextAreaElement>) => {
+      const files = e.dataTransfer?.files;
+      if (!files || files.length === 0) return;
+
+      for (const file of Array.from(files)) {
+        if (file.type.startsWith("image/")) {
+          e.preventDefault();
+          if (selectedFileId) {
+            const store = useEditorStore.getState();
+            const mdLink = await store.uploadAttachment(selectedFileId, file);
+            if (mdLink) {
+              onInsertLink(mdLink);
+            }
+          }
+          break;
+        }
+      }
+    },
+    [selectedFileId, onInsertLink]
+  );
+
+  // Handle key events
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      // Tab key inserts 2 spaces
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const value = textarea.value;
+        const newValue = value.substring(0, start) + "  " + value.substring(end);
+        setActiveContent(newValue);
+        // Set cursor position after state update
+        requestAnimationFrame(() => {
+          textarea.selectionStart = textarea.selectionEnd = start + 2;
+        });
+      }
+
+      // Ctrl+S to save
+      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+        e.preventDefault();
+        useEditorStore.getState().saveContent();
+      }
+
+      // Ctrl+B for bold
+      if ((e.ctrlKey || e.metaKey) && e.key === "b") {
+        e.preventDefault();
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const value = textarea.value;
+        const selectedText = value.substring(start, end) || "bold text";
+        const newValue =
+          value.substring(0, start) +
+          `**${selectedText}**` +
+          value.substring(end);
+        setActiveContent(newValue);
+        requestAnimationFrame(() => {
+          textarea.selectionStart = start + 2;
+          textarea.selectionEnd = start + 2 + selectedText.length;
+        });
+      }
+
+      // Ctrl+I for italic
+      if ((e.ctrlKey || e.metaKey) && e.key === "i") {
+        e.preventDefault();
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const value = textarea.value;
+        const selectedText = value.substring(start, end) || "italic text";
+        const newValue =
+          value.substring(0, start) +
+          `*${selectedText}*` +
+          value.substring(end);
+        setActiveContent(newValue);
+        requestAnimationFrame(() => {
+          textarea.selectionStart = start + 1;
+          textarea.selectionEnd = start + 1 + selectedText.length;
+        });
+      }
+    },
+    [setActiveContent]
+  );
+
+  // Lines count for line numbers
+  const lines = activeContent.split("\n");
+  const lineCount = lines.length;
+
+  return (
+    <div className="relative flex h-full overflow-hidden">
+      {/* Line numbers */}
+      <div
+        ref={lineNumbersRef}
+        className="flex-shrink-0 w-12 bg-muted/30 border-r overflow-hidden text-right pr-2 pt-3 select-none"
+      >
+        {Array.from({ length: lineCount }, (_, i) => (
+          <div
+            key={i}
+            className="text-xs leading-6 text-muted-foreground/60 font-mono"
+          >
+            {i + 1}
+          </div>
+        ))}
+      </div>
+
+      {/* Editor */}
+      <textarea
+        ref={textareaRef}
+        value={activeContent}
+        onChange={(e) => setActiveContent(e.target.value)}
+        onScroll={handleScroll}
+        onPaste={handlePaste}
+        onDrop={handleDrop}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          "flex-1 resize-none bg-transparent p-3 pt-3 font-mono text-sm leading-6 focus:outline-none",
+          "placeholder:text-muted-foreground/50",
+          !selectedFileId && "text-muted-foreground"
+        )}
+        placeholder={
+          selectedFileId
+            ? "Start writing markdown..."
+            : "Select a file to start editing..."
+        }
+        spellCheck={false}
+        disabled={!selectedFileId || isLoading}
+      />
+
+      {/* Loading overlay */}
+      {isLoading && (
+        <div className="absolute inset-0 bg-background/50 flex items-center justify-center">
+          <Loader2Icon className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      )}
+    </div>
+  );
+}

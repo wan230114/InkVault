@@ -1,0 +1,455 @@
+"use client";
+
+import React, { useCallback, useRef, useEffect, useState } from "react";
+import { useEditorStore } from "@/store/editor-store";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
+import {
+  ResizablePanelGroup,
+  ResizablePanel,
+  ResizableHandle,
+} from "@/components/ui/resizable";
+import FileTree from "@/components/editor/file-tree";
+import MarkdownEditor from "@/components/editor/markdown-editor";
+import MarkdownPreview from "@/components/editor/markdown-preview";
+import EditorToolbar from "@/components/editor/editor-toolbar";
+import MoveDialog from "@/components/editor/move-dialog";
+import NewItemDialog from "@/components/editor/new-item-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  SunIcon,
+  MoonIcon,
+  FileTextIcon,
+  PenLineIcon,
+} from "lucide-react";
+// Track active content for auto-save dependency
+function useActiveContent() {
+  const activeContent = useEditorStore((s) => s.activeContent);
+  return activeContent;
+}
+
+export default function HomePage() {
+  const {
+    fetchTree,
+    viewMode,
+    sidebarOpen,
+    selectedFileId,
+    activeContent,
+    isDirty,
+  } = useEditorStore();
+
+  const { theme, setTheme } = useTheme();
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-save
+  const content = useActiveContent();
+  const autoSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastShownRef = useRef(false);
+
+  useEffect(() => {
+    if (autoSaveRef.current) {
+      clearTimeout(autoSaveRef.current);
+    }
+    if (isDirty && selectedFileId) {
+      autoSaveRef.current = setTimeout(async () => {
+        try {
+          await useEditorStore.getState().saveContent();
+          toast.success("Saved", { duration: 1500 });
+        } catch {
+          toast.error("Failed to save");
+        }
+      }, 2000);
+    }
+    return () => {
+      if (autoSaveRef.current) {
+        clearTimeout(autoSaveRef.current);
+      }
+    };
+  }, [content, isDirty, selectedFileId]);
+
+  // Initial data fetch
+  useEffect(() => {
+    fetchTree();
+  }, [fetchTree]);
+
+  // Dialog states
+  const [moveDialogOpen, setMoveDialogOpen] = useState(false);
+  const [moveItem, setMoveItem] = useState<{
+    id: string;
+    type: "file" | "folder";
+  } | null>(null);
+
+  const [newItemDialogOpen, setNewItemDialogOpen] = useState(false);
+  const [newItemType, setNewItemType] = useState<"file" | "folder">("file");
+  const [newItemFolderId, setNewItemFolderId] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Handlers
+  const handleNewFile = useCallback(
+    (folderId: string | null, name?: string) => {
+      if (name) {
+        useEditorStore.getState().createFile(name, folderId);
+      } else {
+        setNewItemType("file");
+        setNewItemFolderId(folderId);
+        setNewItemDialogOpen(true);
+      }
+    },
+    []
+  );
+
+  const handleNewFolder = useCallback(
+    (folderId: string | null, name?: string) => {
+      if (name) {
+        useEditorStore.getState().createFolder(name, folderId);
+      } else {
+        setNewItemType("folder");
+        setNewItemFolderId(folderId);
+        setNewItemDialogOpen(true);
+      }
+    },
+    []
+  );
+
+  const handleRename = useCallback(
+    async (id: string, name: string, type: "file" | "folder") => {
+      try {
+        if (type === "file") {
+          await useEditorStore.getState().renameFile(id, name);
+        } else {
+          await useEditorStore.getState().renameFolder(id, name);
+        }
+        toast.success(`Renamed to "${name}"`);
+      } catch {
+        toast.error("Failed to rename");
+      }
+    },
+    []
+  );
+
+  const handleDelete = useCallback(
+    async (id: string, type: "file" | "folder") => {
+      try {
+        if (type === "file") {
+          await useEditorStore.getState().deleteFile(id);
+        } else {
+          await useEditorStore.getState().deleteFolder(id);
+        }
+        toast.success("Deleted");
+      } catch {
+        toast.error("Failed to delete");
+      }
+    },
+    []
+  );
+
+  const handleMove = useCallback(
+    (id: string, type: "file" | "folder") => {
+      setMoveItem({ id, type });
+      setMoveDialogOpen(true);
+    },
+    []
+  );
+
+  // Insert markdown link at cursor position in the editor textarea
+  const insertAtCursor = useCallback(
+    (text: string, cursorOffset?: number) => {
+      const textarea = editorRef.current;
+      if (!textarea) return;
+
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const value = textarea.value;
+      const newValue = value.substring(0, start) + text + value.substring(end);
+
+      useEditorStore.getState().setActiveContent(newValue);
+
+      requestAnimationFrame(() => {
+        if (cursorOffset !== undefined) {
+          textarea.selectionStart = textarea.selectionEnd = start + cursorOffset;
+        } else {
+          textarea.selectionStart = textarea.selectionEnd =
+            start + text.length;
+        }
+        textarea.focus();
+      });
+    },
+    []
+  );
+
+  // Insert a markdown image link (from paste/drop)
+  const handleInsertLink = useCallback(
+    (mdLink: string) => {
+      insertAtCursor(`\n${mdLink}\n`);
+    },
+    [insertAtCursor]
+  );
+
+  // Image upload from toolbar
+  const handleRequestImageUpload = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleFileInputChange = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (!files || files.length === 0) return;
+
+      const selectedFileId = useEditorStore.getState().selectedFileId;
+      if (!selectedFileId) {
+        toast.error("Please select a file first");
+        return;
+      }
+
+      for (const file of Array.from(files)) {
+        if (file.type.startsWith("image/")) {
+          const mdLink = await useEditorStore
+            .getState()
+            .uploadAttachment(selectedFileId, file);
+          if (mdLink) {
+            insertAtCursor(`\n${mdLink}\n`);
+          }
+        }
+      }
+
+      // Reset input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    },
+    [insertAtCursor]
+  );
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+Shift+N: New folder
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "n") {
+        e.preventDefault();
+        setNewItemType("folder");
+        setNewItemFolderId(null);
+        setNewItemDialogOpen(true);
+      }
+      // Ctrl+N: New file
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "n") {
+        e.preventDefault();
+        setNewItemType("file");
+        setNewItemFolderId(null);
+        setNewItemDialogOpen(true);
+      }
+      // Ctrl+P: Toggle preview
+      if ((e.ctrlKey || e.metaKey) && e.key === "p") {
+        e.preventDefault();
+        const store = useEditorStore.getState();
+        const modes: Array<"editor" | "preview" | "split"> = [
+          "editor",
+          "split",
+          "preview",
+        ];
+        const currentIndex = modes.indexOf(store.viewMode);
+        const nextMode = modes[(currentIndex + 1) % modes.length];
+        store.setViewMode(nextMode);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // Get a ref to the textarea inside the MarkdownEditor
+  const editorContentRef = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      if (node) {
+        editorRef.current = node;
+      }
+    },
+    []
+  );
+
+  // Find the textarea after render
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const textarea = document.querySelector(
+        ".editor-textarea textarea"
+      ) as HTMLTextAreaElement | null;
+      if (textarea) {
+        editorRef.current = textarea;
+        clearInterval(interval);
+      }
+    }, 100);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="h-screen flex flex-col overflow-hidden bg-background">
+      {/* Header */}
+      <header className="flex items-center justify-between px-4 py-2 border-b bg-background/95 backdrop-blur-sm">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <div className="h-7 w-7 rounded-lg bg-emerald-500 flex items-center justify-center">
+              <PenLineIcon className="h-4 w-4 text-white" />
+            </div>
+            <h1 className="text-lg font-bold tracking-tight">
+              Collab<span className="text-emerald-500">MD</span>
+            </h1>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              >
+                {theme === "dark" ? (
+                  <SunIcon className="h-4 w-4" />
+                ) : (
+                  <MoonIcon className="h-4 w-4" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs">
+              Toggle Theme
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 flex overflow-hidden">
+        <ResizablePanelGroup direction="horizontal">
+          {/* Sidebar */}
+          {sidebarOpen && (
+            <>
+              <ResizablePanel
+                defaultSize={20}
+                minSize={15}
+                maxSize={35}
+                className="border-r bg-sidebar"
+              >
+                <FileTree
+                  onNewFile={handleNewFile}
+                  onNewFolder={handleNewFolder}
+                  onRename={handleRename}
+                  onDelete={handleDelete}
+                  onMove={handleMove}
+                />
+              </ResizablePanel>
+              <ResizableHandle withHandle />
+            </>
+          )}
+
+          {/* Editor Area */}
+          <ResizablePanel defaultSize={sidebarOpen ? 80 : 100}>
+            <div className="flex flex-col h-full">
+              {/* Toolbar */}
+              <EditorToolbar
+                onInsertAtCursor={insertAtCursor}
+                onRequestImageUpload={handleRequestImageUpload}
+              />
+
+              {/* Editor + Preview */}
+              <div className="flex-1 overflow-hidden">
+                {viewMode === "editor" && (
+                  <div className="h-full editor-textarea">
+                    <MarkdownEditor onInsertLink={handleInsertLink} />
+                  </div>
+                )}
+                {viewMode === "preview" && (
+                  <div className="h-full">
+                    <MarkdownPreview />
+                  </div>
+                )}
+                {viewMode === "split" && (
+                  <ResizablePanelGroup direction="horizontal">
+                    <ResizablePanel defaultSize={50} minSize={20}>
+                      <div className="h-full border-r editor-textarea">
+                        <MarkdownEditor onInsertLink={handleInsertLink} />
+                      </div>
+                    </ResizablePanel>
+                    <ResizableHandle withHandle />
+                    <ResizablePanel defaultSize={50} minSize={20}>
+                      <div className="h-full">
+                        <MarkdownPreview />
+                      </div>
+                    </ResizablePanel>
+                  </ResizablePanelGroup>
+                )}
+              </div>
+
+              {/* Status Bar */}
+              <div className="flex items-center justify-between px-3 py-1 border-t text-xs text-muted-foreground bg-muted/30">
+                <div className="flex items-center gap-3">
+                  {selectedFileId && (
+                    <>
+                      <span>
+                        {activeContent.split("\n").length} lines
+                      </span>
+                      <span>
+                        {activeContent.length} characters
+                      </span>
+                    </>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  {isDirty && (
+                    <span className="flex items-center gap-1 text-amber-500">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                      Modified
+                    </span>
+                  )}
+                  {!isDirty && selectedFileId && (
+                    <span className="flex items-center gap-1 text-emerald-500">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      Saved
+                    </span>
+                  )}
+                  <span>Markdown</span>
+                </div>
+              </div>
+            </div>
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      </main>
+
+      {/* Hidden file input for image upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={handleFileInputChange}
+      />
+
+      {/* Dialogs */}
+      <MoveDialog
+        open={moveDialogOpen}
+        onOpenChange={setMoveDialogOpen}
+        itemId={moveItem?.id ?? null}
+        type={moveItem?.type ?? "file"}
+      />
+      <NewItemDialog
+        open={newItemDialogOpen}
+        onOpenChange={setNewItemDialogOpen}
+        type={newItemType}
+        defaultFolderId={newItemFolderId}
+      />
+
+      {/* Footer */}
+      <footer className="px-4 py-2 border-t text-center text-xs text-muted-foreground bg-background">
+        <span>
+          CollabMD — Online Markdown Editor with Smart Attachment Management
+        </span>
+      </footer>
+    </div>
+  );
+}
