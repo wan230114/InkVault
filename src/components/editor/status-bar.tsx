@@ -37,7 +37,7 @@ function StatusBarItem({ children, title, onClick }: { children: React.ReactNode
 }
 
 function StatusBarSeparator() {
-  return <span className="text-border/60 mx-1">|</span>;
+  return <span className="text-border/50 mx-0.5">|</span>;
 }
 
 export default function StatusBar({
@@ -60,10 +60,10 @@ export default function StatusBar({
   if (!selectedFileId) {
     return (
       <div className="flex items-center justify-between px-4 py-1.5 border-t text-xs text-muted-foreground bg-muted/30">
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3">
           <span>No file selected</span>
         </div>
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3">
           <span className="bg-muted px-2 py-0.5 rounded-full text-xs font-medium">
             Markdown
           </span>
@@ -74,7 +74,7 @@ export default function StatusBar({
 
   return (
     <div className="flex items-center justify-between px-5 py-2 border-t text-xs text-muted-foreground bg-muted/30">
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-3">
         <StatusBarItem title={`${lines} lines`}>
           <AlignLeftIcon className="h-3 w-3" />
           <span className="font-medium">{formatNumber(lines)}</span> lines
@@ -104,7 +104,7 @@ export default function StatusBar({
           </>
         )}
       </div>
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-3">
         {/* Cursor position */}
         <StatusBarItem title={`Line ${cursorPosition.line}, Column ${cursorPosition.col}`}>
           Ln <span className="font-medium">{cursorPosition.line}</span>:<span className="font-medium">{cursorPosition.col}</span>

@@ -20,8 +20,10 @@ import {
   SearchIcon,
   FileIcon,
   StarIcon,
+  TagIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { hashTagColor } from "@/components/editor/file-tags-dialog";
 
 interface FolderItemProps {
   folder: ReturnType<typeof useEditorStore.getState>["folders"][number];
@@ -179,20 +181,23 @@ function FileItem({
   onRename,
   onDelete,
   onMove,
+  onManageTags,
 }: {
   file: ReturnType<typeof useEditorStore.getState>["files"][number];
   depth: number;
   onRename: (id: string, name: string, type: "file" | "folder") => void;
   onDelete: (id: string, type: "file" | "folder") => void;
   onMove: (id: string, type: "file" | "folder") => void;
+  onManageTags?: (id: string) => void;
 }) {
-  const { selectedFileId, selectFile, starredFiles, toggleStar } = useEditorStore();
+  const { selectedFileId, selectFile, starredFiles, toggleStar, fileTags } = useEditorStore();
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(file.name);
   const renameRef = useRef<HTMLInputElement>(null);
 
   const isSelected = selectedFileId === file.id;
   const isStarred = starredFiles.has(file.id);
+  const currentFileTags = fileTags[file.id] || [];
 
   useEffect(() => {
     if (isRenaming && renameRef.current) {
@@ -247,7 +252,19 @@ function FileItem({
           ) : (
             <span className="truncate flex-1">{file.name}</span>
           )}
-          {/* Star toggle - shows on hover, always shows if starred */}
+          {/* Tag dots */}
+          {currentFileTags.length > 0 && (
+            <div className="flex items-center gap-0.5 shrink-0">
+              {currentFileTags.slice(0, 3).map((tag) => {
+                const color = hashTagColor(tag);
+                return <span key={tag} className={cn("h-2 w-2 rounded-full", color.dot)} title={tag} />;
+              })}
+              {currentFileTags.length > 3 && (
+                <span className="text-[8px] text-muted-foreground">+{currentFileTags.length - 3}</span>
+              )}
+            </div>
+          )}
+          {/* Star toggle */}
           <button
             className={cn(
               "shrink-0 ml-auto p-0.5 rounded transition-all duration-150",
@@ -278,6 +295,12 @@ function FileItem({
         <ContextMenuItem onClick={() => onMove(file.id, "file")}>
           Move
         </ContextMenuItem>
+        {onManageTags && (
+          <ContextMenuItem onClick={() => onManageTags(file.id)}>
+            <TagIcon className="mr-2 h-4 w-4" />
+            Manage Tags
+          </ContextMenuItem>
+        )}
         <ContextMenuSeparator />
         <ContextMenuItem
           variant="destructive"
@@ -296,12 +319,14 @@ export default function FileTree({
   onRename,
   onDelete,
   onMove,
+  onManageTags,
 }: {
   onNewFile: (folderId: string | null) => void;
   onNewFolder: (folderId: string | null) => void;
   onRename: (id: string, name: string, type: "file" | "folder") => void;
   onDelete: (id: string, type: "file" | "folder") => void;
   onMove: (id: string, type: "file" | "folder") => void;
+  onManageTags?: (id: string) => void;
 }) {
   const { folders, files, fetchTree, starredFiles } = useEditorStore();
   const [search, setSearch] = useState("");
@@ -442,6 +467,7 @@ export default function FileTree({
                   onRename={onRename}
                   onDelete={onDelete}
                   onMove={onMove}
+                  onManageTags={onManageTags}
                 />
               )
             ))}
@@ -478,6 +504,7 @@ export default function FileTree({
             onRename={onRename}
             onDelete={onDelete}
             onMove={onMove}
+            onManageTags={onManageTags}
           />
         ))}
         {search && filterItems(rootFolders).length === 0 && filterItems(rootFiles).length === 0 && (

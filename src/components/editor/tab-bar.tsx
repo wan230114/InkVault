@@ -222,7 +222,7 @@ export default function TabBar() {
                     "group relative flex items-center gap-1.5 h-full px-3 text-xs whitespace-nowrap transition-colors duration-150 min-w-0 max-w-[180px] shrink-0",
                     isActive
                       ? "bg-emerald-500/8 text-foreground relative after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[3px] after:bg-gradient-to-r after:from-emerald-400 after:to-emerald-500"
-                      : "text-muted-foreground hover:text-foreground hover:bg-accent/50 border-l border-border/50",
+                      : "text-muted-foreground/60 hover:text-foreground/80 hover:bg-accent/50 border-l border-border/50",
                     "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   )}
                   onClick={() => handleTabClick(fileId)}

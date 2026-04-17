@@ -32,6 +32,7 @@ const shortcuts = [
   { keys: "F2", description: "Rename selected file" },
   { keys: "Tab", description: "Insert 2 spaces" },
   { keys: "Ctrl+/", description: "Show keyboard shortcuts" },
+  { keys: "Ctrl+Shift+A", description: "AI Writing Assistant" },
   { keys: "Esc", description: "Exit Zen Mode" },
 ];
 

@@ -125,7 +125,7 @@ export default function WritingGoals() {
         )
       : null;
 
-  const circumference = 2 * Math.PI * 36;
+  const circumference = 2 * Math.PI * 32;
   const strokeDashoffset = circumference - (progress / 100) * circumference;
 
   return (
@@ -149,21 +149,22 @@ export default function WritingGoals() {
 
         <div className="flex items-center gap-3">
           {/* Circular progress */}
-          <div className="relative shrink-0">
-            <svg width="72" height="72" viewBox="0 0 80 80" className="-rotate-90">
+          <div className="relative shrink-0" style={{ width: 72, height: 72 }}>
+            <svg width="72" height="72" viewBox="0 0 72 72" className="-rotate-90" shapeRendering="geometricPrecision">
               <circle
-                cx="40"
-                cy="40"
-                r="36"
+                cx="36"
+                cy="36"
+                r="32"
                 fill="none"
                 stroke="currentColor"
                 className="text-muted/50"
                 strokeWidth="4"
+                shapeRendering="geometricPrecision"
               />
               <circle
-                cx="40"
-                cy="40"
-                r="36"
+                cx="36"
+                cy="36"
+                r="32"
                 fill="none"
                 stroke="currentColor"
                 className={cn(
@@ -174,9 +175,10 @@ export default function WritingGoals() {
                 strokeDasharray={circumference}
                 strokeDashoffset={strokeDashoffset}
                 style={{ transition: "stroke-dashoffset 0.5s ease" }}
+                shapeRendering="geometricPrecision"
               />
             </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
               <span className="text-base font-bold leading-none">{progress}%</span>
               <span className="text-[8px] text-muted-foreground mt-0.5 leading-none">
                 {data.dailyWordCount}/{data.goal}

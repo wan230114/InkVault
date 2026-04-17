@@ -33,6 +33,11 @@ import ExportDialog from "@/components/editor/export-dialog";
 import WritingGoals from "@/components/editor/writing-goals";
 import NotificationCenter from "@/components/editor/notification-center";
 import Minimap from "@/components/editor/minimap";
+import ThemeSelector from "@/components/editor/theme-selector";
+import AIAssistantPanel from "@/components/editor/ai-assistant";
+import FileTagsDialog from "@/components/editor/file-tags-dialog";
+import TableWizard from "@/components/editor/table-wizard";
+import { applyThemeToCSS } from "@/components/editor/theme-selector";
 import { generateTOC } from "@/lib/generate-toc";
 import { Button } from "@/components/ui/button";
 import {
@@ -121,33 +126,35 @@ function Breadcrumb() {
     >
       {/* Root segment */}
       <button
-        className="flex items-center gap-0.5 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        className="flex items-center gap-0.5 text-muted-foreground hover:text-foreground transition-colors shrink-0 min-w-0"
         onClick={() => {
           selectFile(null);
           setSidebarOpen(true);
         }}
       >
-        <FolderIcon className="h-3 w-3" />
-        <span>Root</span>
+        <FolderIcon className="h-3 w-3 shrink-0" />
+        <span className="truncate">Root</span>
       </button>
 
-      {breadcrumbItems.map((item, idx) => (
-        <React.Fragment key={`${item.type}-${item.id}-${idx}`}>
-          <ChevronRightIcon className="h-3 w-3 text-muted-foreground/40 shrink-0" />
-          {item.type === "file" ? (
-            <span className="text-foreground font-medium truncate shrink-0">
-              {item.name}
-            </span>
-          ) : (
-            <button
-              className="text-muted-foreground hover:text-foreground transition-colors truncate shrink-0"
-              onClick={() => setSidebarOpen(true)}
-            >
-              {item.name}
-            </button>
-          )}
-        </React.Fragment>
-      ))}
+      <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+        {breadcrumbItems.map((item, idx) => (
+          <React.Fragment key={`${item.type}-${item.id}-${idx}`}>
+            <ChevronRightIcon className="h-3 w-3 text-muted-foreground/40 shrink-0" />
+            {item.type === "file" ? (
+              <span className="text-foreground font-medium truncate min-w-0">
+                {item.name}
+              </span>
+            ) : (
+              <button
+                className="text-muted-foreground hover:text-foreground transition-colors truncate min-w-0"
+                onClick={() => setSidebarOpen(true)}
+              >
+                {item.name}
+              </button>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
     </div>
   );
 }
@@ -191,6 +198,14 @@ export default function HomePage() {
     setWordWrap,
     minimapVisible,
     setMinimapVisible,
+    editorTheme,
+    aiAssistantOpen,
+    setAiAssistantOpen,
+    tableWizardOpen,
+    setTableWizardOpen,
+    fileTagsDialogFileId,
+    setFileTagsDialogFileId,
+    fileTags,
   } = useEditorStore();
 
   const { theme, setTheme } = useTheme();
@@ -210,6 +225,11 @@ export default function HomePage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Apply editor theme CSS on mount
+  useEffect(() => {
+    applyThemeToCSS(editorTheme as any);
+  }, [editorTheme]);
 
   // Zen mode body class management
   useEffect(() => {
@@ -306,6 +326,15 @@ export default function HomePage() {
 
   // Export dialog state
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+
+  // Table wizard edit mode state
+  const [existingTableMd, setExistingTableMd] = useState<string | null>(null);
+
+  // File tags dialog file name
+  const fileTagsDialogFileName = useMemo(() => {
+    if (!fileTagsDialogFileId) return "";
+    return files.find((f) => f.id === fileTagsDialogFileId)?.name || "";
+  }, [fileTagsDialogFileId, files]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -588,6 +617,60 @@ export default function HomePage() {
     }
   }, [insertAtCursor]);
 
+  // Table wizard insert handler
+  const handleTableInsert = useCallback(
+    (mdTable: string) => {
+      insertAtCursor("\n" + mdTable + "\n");
+      toast.success("Table inserted");
+    },
+    [insertAtCursor]
+  );
+
+  // Table wizard - detect if cursor is on a table line
+  const handleTableWizardOpen = useCallback(
+    (editMode?: boolean) => {
+      if (editMode) {
+        const textarea = editorRef.current;
+        if (!textarea) {
+          setExistingTableMd(null);
+          setTableWizardOpen(true);
+          return;
+        }
+        const lines = textarea.value.split("\n");
+        const cursorPos = textarea.selectionStart;
+        const currentLine = textarea.value.substring(0, cursorPos).split("\n").length - 1;
+        // Find table boundaries
+        let tableStart = -1;
+        let tableEnd = -1;
+        for (let i = currentLine; i >= 0; i--) {
+          if (lines[i].includes("|")) {
+            tableStart = i;
+          } else {
+            break;
+          }
+        }
+        if (tableStart >= 0) {
+          for (let i = tableStart; i < lines.length; i++) {
+            if (lines[i].includes("|")) {
+              tableEnd = i;
+            } else {
+              break;
+            }
+          }
+        }
+        if (tableStart >= 0 && tableEnd >= 0) {
+          setExistingTableMd(lines.slice(tableStart, tableEnd + 1).join("\n"));
+        } else {
+          setExistingTableMd(null);
+        }
+      } else {
+        setExistingTableMd(null);
+      }
+      setTableWizardOpen(true);
+    },
+    [setTableWizardOpen]
+  );
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -595,6 +678,13 @@ export default function HomePage() {
       if (e.key === "Escape" && zenMode) {
         e.preventDefault();
         exitZenMode();
+        return;
+      }
+
+      // Ctrl+Shift+A: AI Assistant
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "A") {
+        e.preventDefault();
+        setAiAssistantOpen(!aiAssistantOpen);
         return;
       }
 
@@ -709,7 +799,7 @@ export default function HomePage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [zenMode, exitZenMode, toggleZenMode]);
+  }, [zenMode, exitZenMode, toggleZenMode, aiAssistantOpen, setAiAssistantOpen]);
 
   // Get a ref to the textarea inside the MarkdownEditor
   const editorContentRef = useCallback(
@@ -745,7 +835,7 @@ export default function HomePage() {
   const showToc = (viewMode === "preview" || viewMode === "split") && tocVisible && selectedFileId && !zenMode;
 
   return (
-    <div className={cn("h-screen flex flex-col overflow-hidden bg-background", zenMode && "zen-active")}>
+    <div className={cn("h-screen flex flex-col bg-background", zenMode && "zen-active")}>
       {/* Header - hidden in zen mode */}
       {!zenMode && (
         <header className="flex items-center justify-between px-4 py-2 border-b bg-background/95 backdrop-blur-sm">
@@ -765,6 +855,7 @@ export default function HomePage() {
                     onRename={handleRename}
                     onDelete={handleDeleteRequest}
                     onMove={handleMove}
+                    onManageTags={(id) => setFileTagsDialogFileId(id)}
                   />
                 </SheetContent>
               </Sheet>
@@ -780,6 +871,7 @@ export default function HomePage() {
           </div>
           <div className="flex items-center gap-2">
             <NotificationCenter />
+            <ThemeSelector />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -808,7 +900,7 @@ export default function HomePage() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 flex overflow-hidden">
+      <main className="flex-1 flex overflow-hidden min-h-0">
         <ResizablePanelGroup direction="horizontal">
           {/* Sidebar - hidden on mobile and in zen mode */}
           {sidebarOpen && !isMobile && !zenMode && (
@@ -817,7 +909,7 @@ export default function HomePage() {
                 defaultSize={20}
                 minSize={15}
                 maxSize={35}
-                className="border-r bg-sidebar"
+                className="border-r bg-sidebar shadow-[2px_0_8px_-2px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_8px_-2px_rgba(0,0,0,0.2)]"
               >
                 <FileTree
                   onNewFile={handleNewFile}
@@ -825,6 +917,7 @@ export default function HomePage() {
                   onRename={handleRename}
                   onDelete={handleDeleteRequest}
                   onMove={handleMove}
+                  onManageTags={(id) => setFileTagsDialogFileId(id)}
                 />
               </ResizablePanel>
               <ResizableHandle withHandle />
@@ -859,6 +952,9 @@ export default function HomePage() {
                     onInsertEmoji={handleInsertEmoji}
                     onToggleWordWrap={() => setWordWrap(!wordWrap)}
                     onToggleMinimap={() => setMinimapVisible(!minimapVisible)}
+                    onOpenAIAssistant={() => setAiAssistantOpen(!aiAssistantOpen)}
+                    onOpenTableWizard={() => handleTableWizardOpen(false)}
+                    onOpenTableEdit={() => handleTableWizardOpen(true)}
                   />
                 )}
 
@@ -875,7 +971,7 @@ export default function HomePage() {
                   mode={findReplaceMode}
                 />
 
-                {/* Editor + Preview */}
+                {/* Editor + Preview + AI Assistant */}
                 <div className="flex-1 overflow-hidden flex" key={editorFadeKey}>
                   {viewMode === "editor" && (
                     <div className="h-full flex-1 flex editor-textarea animate-editor-fade">
@@ -883,6 +979,7 @@ export default function HomePage() {
                       {minimapVisible && viewMode === "editor" && <Minimap />}
                     </div>
                   )}
+                  {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
                   {viewMode === "preview" && (
                     <div className="h-full flex-1 flex">
                       <div className="flex-1 min-w-0 animate-editor-fade">
@@ -910,6 +1007,7 @@ export default function HomePage() {
                       </ResizablePanel>
                     </ResizablePanelGroup>
                   )}
+                  {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
                 </div>
 
                 {/* Status Bar - hidden in zen mode */}
@@ -1015,13 +1113,27 @@ export default function HomePage() {
         open={exportDialogOpen}
         onOpenChange={setExportDialogOpen}
       />
+      <FileTagsDialog
+        open={!!fileTagsDialogFileId}
+        onOpenChange={(open) => {
+          if (!open) setFileTagsDialogFileId(null);
+        }}
+        fileId={fileTagsDialogFileId}
+        fileName={fileTagsDialogFileName}
+      />
+      <TableWizard
+        open={tableWizardOpen}
+        onOpenChange={setTableWizardOpen}
+        onInsert={handleTableInsert}
+        existingTable={existingTableMd}
+      />
 
       {/* Writing Goals floating panel */}
       {!zenMode && selectedFileId && <WritingGoals />}
 
       {/* Footer - hidden in zen mode */}
       {!zenMode && (
-        <footer className="px-6 py-1.5 border-t border-border/50 bg-muted/20 dark:text-muted-foreground/70">
+        <footer className="mt-auto px-6 py-2.5 border-t border-border/50 bg-muted/20 dark:text-muted-foreground/70 shrink-0">
           <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
             <span className="font-medium text-foreground/70">CollabMD</span>
             <span className="text-border">&bull;</span>

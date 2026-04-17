@@ -42,6 +42,8 @@ import {
   SmileIcon,
   WrapTextIcon,
   MapIcon,
+  Wand2Icon,
+  Table2Icon,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -327,6 +329,21 @@ export default function CommandPalette({
           >
             <MapIcon className="mr-2 h-4 w-4" />
             <span>Toggle Minimap</span>
+          </CommandItem>
+          <CommandItem
+            value="ai writing assistant"
+            onSelect={() => runAction(() => useEditorStore.getState().setAiAssistantOpen(!useEditorStore.getState().aiAssistantOpen))}
+          >
+            <Wand2Icon className="mr-2 h-4 w-4" />
+            <span>AI Writing Assistant</span>
+            <CommandShortcut>Ctrl+Shift+A</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="insert table"
+            onSelect={() => runAction(() => useEditorStore.getState().setTableWizardOpen(true))}
+          >
+            <Table2Icon className="mr-2 h-4 w-4" />
+            <span>Insert Table</span>
           </CommandItem>
         </CommandGroup>
 

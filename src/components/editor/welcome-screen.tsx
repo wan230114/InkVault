@@ -192,7 +192,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
             ].map((step, i) => (
               <div
                 key={i}
-                className="flex items-center gap-2.5 text-xs text-muted-foreground px-2 py-1.5 rounded-md hover:bg-muted/50 transition-colors"
+                className="flex items-center gap-2.5 text-xs text-muted-foreground px-2 py-2 rounded-md hover:bg-muted/50 transition-colors"
               >
                 <span className="flex items-center justify-center h-5 w-5 rounded bg-emerald-500/10 shrink-0">
                   {step.icon}

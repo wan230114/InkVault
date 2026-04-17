@@ -419,6 +419,18 @@ button:focus-visible,
   font-size: 11px;
 }
 
+/* Editor accent theme custom properties (set by theme-selector.tsx) */
+:root {
+  --editor-accent: oklch(0.55 0.15 155);
+  --editor-accent-light: oklch(0.55 0.15 155 / 10%);
+  --editor-accent-muted: oklch(0.55 0.15 155 / 40%);
+}
+
+/* Active line highlight uses editor accent */
+.active-line {
+  background-color: var(--editor-accent-light, oklch(0.55 0.15 155 / 8%));
+}
+
 /* Print styles */
 @media print {
   /* Hide all UI chrome */

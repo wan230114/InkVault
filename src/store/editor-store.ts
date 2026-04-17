@@ -65,6 +65,11 @@ interface EditorState {
   notifications: Notification[];
   wordWrap: boolean;
   minimapVisible: boolean;
+  editorTheme: string;
+  aiAssistantOpen: boolean;
+  fileTags: Record<string, string[]>;
+  tableWizardOpen: boolean;
+  fileTagsDialogFileId: string | null;
 
   // Actions
   fetchTree: () => Promise<void>;
@@ -90,6 +95,12 @@ interface EditorState {
   setZenMode: (zen: boolean) => void;
   setWordWrap: (wrap: boolean) => void;
   setMinimapVisible: (visible: boolean) => void;
+  setEditorTheme: (theme: string) => void;
+  setAiAssistantOpen: (open: boolean) => void;
+  addFileTag: (fileId: string, tag: string) => void;
+  removeFileTag: (fileId: string, tag: string) => void;
+  setTableWizardOpen: (open: boolean) => void;
+  setFileTagsDialogFileId: (id: string | null) => void;
   toggleStar: (fileId: string) => void;
   isStarred: (fileId: string) => boolean;
   openFile: (id: string) => void;
@@ -126,6 +137,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   notifications: [],
   wordWrap: true,
   minimapVisible: false,
+  editorTheme: typeof window !== 'undefined' ? localStorage.getItem('collabmd-theme') || 'default' : 'default',
+  aiAssistantOpen: false,
+  fileTags: typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('collabmd-tags') || '{}') : {},
+  tableWizardOpen: false,
+  fileTagsDialogFileId: null,
 
   fetchTree: async () => {
     try {
@@ -454,6 +470,40 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setZenMode: (zen: boolean) => set({ zenMode: zen }),
   setWordWrap: (wrap: boolean) => set({ wordWrap: wrap }),
   setMinimapVisible: (visible: boolean) => set({ minimapVisible: visible }),
+  setEditorTheme: (theme: string) => {
+    set({ editorTheme: theme });
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('collabmd-theme', theme);
+    }
+  },
+  setAiAssistantOpen: (open: boolean) => set({ aiAssistantOpen: open }),
+  addFileTag: (fileId: string, tag: string) => {
+    const state = get();
+    const fileTags = { ...state.fileTags };
+    const currentTags = fileTags[fileId] || [];
+    if (currentTags.length >= 5) return;
+    if (currentTags.includes(tag)) return;
+    fileTags[fileId] = [...currentTags, tag];
+    set({ fileTags });
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('collabmd-tags', JSON.stringify(fileTags));
+    }
+  },
+  removeFileTag: (fileId: string, tag: string) => {
+    const state = get();
+    const fileTags = { ...state.fileTags };
+    const currentTags = fileTags[fileId] || [];
+    fileTags[fileId] = currentTags.filter((t) => t !== tag);
+    if (fileTags[fileId].length === 0) {
+      delete fileTags[fileId];
+    }
+    set({ fileTags });
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('collabmd-tags', JSON.stringify(fileTags));
+    }
+  },
+  setTableWizardOpen: (open: boolean) => set({ tableWizardOpen: open }),
+  setFileTagsDialogFileId: (id: string | null) => set({ fileTagsDialogFileId: id }),
   toggleStar: (fileId: string) => {
     const state = get();
     const starredFiles = new Set(state.starredFiles);

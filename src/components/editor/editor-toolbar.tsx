@@ -41,6 +41,8 @@ import {
   ListTreeIcon,
   WrapTextIcon,
   MapIcon,
+  Wand2Icon,
+  Table2Icon,
 } from "lucide-react";
 import EmojiPicker from "@/components/editor/emoji-picker";
 import { Button } from "@/components/ui/button";
@@ -67,6 +69,9 @@ interface EditorToolbarProps {
   onInsertEmoji: (emoji: string) => void;
   onToggleWordWrap?: () => void;
   onToggleMinimap?: () => void;
+  onOpenAIAssistant?: () => void;
+  onOpenTableWizard?: () => void;
+  onOpenTableEdit?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -121,6 +126,9 @@ export default function EditorToolbar({
   onInsertEmoji,
   onToggleWordWrap,
   onToggleMinimap,
+  onOpenAIAssistant,
+  onOpenTableWizard,
+  onOpenTableEdit,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -140,6 +148,7 @@ export default function EditorToolbar({
     zenMode,
     wordWrap,
     minimapVisible,
+    aiAssistantOpen,
   } = useEditorStore();
 
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -274,6 +283,11 @@ export default function EditorToolbar({
       icon: <MinusIcon className="h-4 w-4" />,
       label: "Horizontal Rule",
       onClick: () => insert("\n---\n"),
+    },
+    {
+      icon: <Table2Icon className="h-4 w-4" />,
+      label: "Insert Table",
+      onClick: () => onOpenTableWizard?.(),
     },
   ];
 
@@ -629,6 +643,29 @@ export default function EditorToolbar({
           Snippets
           <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
             Ctrl+Shift+S
+          </kbd>
+        </TooltipContent>
+      </Tooltip>
+
+      {/* AI Assistant */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "h-8 w-8",
+              aiAssistantOpen ? "bg-violet-500/10 text-violet-500" : "text-muted-foreground"
+            )}
+            onClick={onOpenAIAssistant}
+          >
+            <Wand2Icon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          AI Assistant
+          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+            Ctrl+Shift+A
           </kbd>
         </TooltipContent>
       </Tooltip>
