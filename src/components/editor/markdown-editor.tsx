@@ -228,7 +228,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       {/* Line numbers */}
       <div
         ref={lineNumbersRef}
-        className="flex-shrink-0 w-14 bg-muted/30 border-r overflow-hidden text-right pr-3 pt-3 select-none"
+        className="flex-shrink-0 w-14 bg-muted/50 border-r overflow-hidden text-right pr-3 pt-3 select-none"
         style={{ fontVariantNumeric: "tabular-nums" }}
       >
         {Array.from({ length: lineCount }, (_, i) => (

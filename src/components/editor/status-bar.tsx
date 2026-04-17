@@ -10,6 +10,7 @@ import {
   CircleDotIcon,
   MousePointer2Icon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface StatusBarProps {
   content: string;
@@ -17,13 +18,18 @@ interface StatusBarProps {
   selectedFileId: string | null;
   cursorPosition: CursorPosition;
   selectionLength: number;
+  onStatsClick?: () => void;
 }
 
-function StatusBarItem({ children, title }: { children: React.ReactNode; title?: string }) {
+function StatusBarItem({ children, title, onClick }: { children: React.ReactNode; title?: string; onClick?: () => void }) {
   return (
     <span
-      className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors duration-150"
+      className={cn(
+        "flex items-center gap-1 text-muted-foreground transition-colors duration-150",
+        onClick ? "cursor-pointer hover:text-foreground" : "hover:text-foreground"
+      )}
       title={title}
+      onClick={onClick}
     >
       {children}
     </span>
@@ -40,6 +46,7 @@ export default function StatusBar({
   selectedFileId,
   cursorPosition,
   selectionLength,
+  onStatsClick,
 }: StatusBarProps) {
   const lines = content.split("\n").length;
   const characters = content.length;
@@ -53,10 +60,10 @@ export default function StatusBar({
   if (!selectedFileId) {
     return (
       <div className="flex items-center justify-between px-4 py-1.5 border-t text-xs text-muted-foreground bg-muted/30">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-5">
           <span>No file selected</span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-5">
           <span className="bg-muted px-2 py-0.5 rounded-full text-xs font-medium">
             Markdown
           </span>
@@ -66,8 +73,8 @@ export default function StatusBar({
   }
 
   return (
-    <div className="flex items-center justify-between px-4 py-1.5 border-t text-xs text-muted-foreground bg-muted/30">
-      <div className="flex items-center gap-4">
+    <div className="flex items-center justify-between px-5 py-2 border-t text-xs text-muted-foreground bg-muted/30">
+      <div className="flex items-center gap-5">
         <StatusBarItem title={`${lines} lines`}>
           <AlignLeftIcon className="h-3 w-3" />
           {formatNumber(lines)} lines
@@ -78,7 +85,7 @@ export default function StatusBar({
           {formatNumber(characters)} chars
         </StatusBarItem>
         <StatusBarSeparator />
-        <StatusBarItem title={`${words} words`}>
+        <StatusBarItem title={`${words} words — click for statistics`} onClick={onStatsClick}>
           <FileTextIcon className="h-3 w-3" />
           {formatNumber(words)} words
         </StatusBarItem>
@@ -97,7 +104,7 @@ export default function StatusBar({
           </>
         )}
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-5">
         {/* Cursor position */}
         <StatusBarItem title={`Line ${cursorPosition.line}, Column ${cursorPosition.col}`}>
           Ln {cursorPosition.line}:{cursorPosition.col}

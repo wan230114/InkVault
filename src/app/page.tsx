@@ -21,6 +21,10 @@ import StatusBar from "@/components/editor/status-bar";
 import ShortcutsDialog from "@/components/editor/shortcuts-dialog";
 import TabBar from "@/components/editor/tab-bar";
 import TableOfContents from "@/components/editor/table-of-contents";
+import CommandPalette from "@/components/editor/command-palette";
+import FindReplaceBar from "@/components/editor/find-replace-bar";
+import StatsDialog from "@/components/editor/stats-dialog";
+import ImageLightbox from "@/components/editor/image-lightbox";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -46,6 +50,21 @@ import { cn } from "@/lib/utils";
 function useActiveContent() {
   const activeContent = useEditorStore((s) => s.activeContent);
   return activeContent;
+}
+
+// Parse images from markdown content
+function parseImagesFromContent(content: string): Array<{ src: string; alt: string }> {
+  const images: Array<{ src: string; alt: string }> = [];
+  const imgRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+  let match;
+  while ((match = imgRegex.exec(content)) !== null) {
+    images.push({ alt: match[1] || "", src: match[2] });
+  }
+  const htmlImgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*(?:alt=["']([^"']*)["'])?/gi;
+  while ((match = htmlImgRegex.exec(content)) !== null) {
+    images.push({ alt: match[2] || "", src: match[1] });
+  }
+  return images;
 }
 
 // Breadcrumb component
@@ -229,6 +248,22 @@ export default function HomePage() {
   // Shortcuts dialog state
   const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
 
+  // Command palette state
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
+  // Find & replace state
+  const [showFindReplace, setShowFindReplace] = useState(false);
+  const [findReplaceMode, setFindReplaceMode] = useState<"find" | "replace">("find");
+
+  // Stats dialog state
+  const [statsDialogOpen, setStatsDialogOpen] = useState(false);
+
+  // Image lightbox state
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxImages, setLightboxImages] = useState<Array<{ src: string; alt: string }>>([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [lightboxKey, setLightboxKey] = useState(0);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Handlers
@@ -357,8 +392,8 @@ export default function HomePage() {
 
   const handleFileInputChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = e.target.files;
-      if (!files || files.length === 0) return;
+      const filesList = e.target.files;
+      if (!filesList || filesList.length === 0) return;
 
       const currentSelectedFileId = useEditorStore.getState().selectedFileId;
       if (!currentSelectedFileId) {
@@ -366,7 +401,7 @@ export default function HomePage() {
         return;
       }
 
-      for (const file of Array.from(files)) {
+      for (const file of Array.from(filesList)) {
         if (file.type.startsWith("image/")) {
           const mdLink = await useEditorStore
             .getState()
@@ -408,9 +443,50 @@ export default function HomePage() {
     toast.success(`Exported "${fileName}"`);
   }, []);
 
+  // Image click handler for lightbox
+  const handleImageClick = useCallback((src: string, alt: string) => {
+    const allImages = parseImagesFromContent(activeContent);
+    const clickedIndex = allImages.findIndex((img) => img.src === src);
+    setLightboxImages(allImages);
+    setLightboxIndex(clickedIndex >= 0 ? clickedIndex : 0);
+    setLightboxKey((prev) => prev + 1);
+    setLightboxOpen(true);
+  }, [activeContent]);
+
+  // Toggle find/replace
+  const toggleFindReplace = useCallback((mode?: "find" | "replace") => {
+    setShowFindReplace((prev) => {
+      if (prev) {
+        return false; // close if already open
+      }
+      setFindReplaceMode(mode || "find");
+      return true;
+    });
+  }, []);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+K: Command palette
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+      // Ctrl+F: Find
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "f") {
+        e.preventDefault();
+        setFindReplaceMode("find");
+        setShowFindReplace(true);
+        return;
+      }
+      // Ctrl+H: Find & Replace
+      if ((e.ctrlKey || e.metaKey) && e.key === "h") {
+        e.preventDefault();
+        setFindReplaceMode("replace");
+        setShowFindReplace(true);
+        return;
+      }
       // Ctrl+Shift+N: New folder
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "n") {
         e.preventDefault();
@@ -442,6 +518,14 @@ export default function HomePage() {
       if ((e.ctrlKey || e.metaKey) && e.key === "/") {
         e.preventDefault();
         setShortcutsDialogOpen(true);
+      }
+      // F2: Rename selected file
+      if (e.key === "F2" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        const store = useEditorStore.getState();
+        if (store.selectedFileId) {
+          store.startRename(store.selectedFileId);
+        }
       }
     };
 
@@ -506,9 +590,9 @@ export default function HomePage() {
               </SheetContent>
             </Sheet>
           )}
-          <div className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-emerald-500 flex items-center justify-center">
-              <PenLineIcon className="h-4 w-4 text-white" />
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-emerald-500 flex items-center justify-center shadow-sm">
+              <PenLineIcon className="h-[18px] w-[18px] text-white" />
             </div>
             <h1 className="text-lg font-bold tracking-tight">
               Collab<span className="text-emerald-500">MD</span>
@@ -582,6 +666,9 @@ export default function HomePage() {
                   onRequestImageUpload={handleRequestImageUpload}
                   onExport={handleExport}
                   onOpenShortcuts={() => setShortcutsDialogOpen(true)}
+                  onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                  onToggleFindReplace={() => toggleFindReplace("find")}
+                  onOpenStats={() => setStatsDialogOpen(true)}
                 />
 
                 {/* Tab Bar */}
@@ -589,6 +676,13 @@ export default function HomePage() {
 
                 {/* Breadcrumb */}
                 {showBreadcrumb && <Breadcrumb />}
+
+                {/* Find & Replace Bar */}
+                <FindReplaceBar
+                  open={showFindReplace}
+                  onClose={() => setShowFindReplace(false)}
+                  mode={findReplaceMode}
+                />
 
                 {/* Editor + Preview */}
                 <div className="flex-1 overflow-hidden flex">
@@ -600,7 +694,7 @@ export default function HomePage() {
                   {viewMode === "preview" && (
                     <div className="h-full flex-1 flex">
                       <div className="flex-1 min-w-0">
-                        <MarkdownPreview />
+                        <MarkdownPreview onImageClick={handleImageClick} />
                       </div>
                       {showToc && <TableOfContents />}
                     </div>
@@ -608,7 +702,7 @@ export default function HomePage() {
                   {viewMode === "split" && (
                     <ResizablePanelGroup direction="horizontal">
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full border-r editor-textarea">
+                        <div className="h-full border-r-2 editor-textarea">
                           <MarkdownEditor onInsertLink={handleInsertLink} />
                         </div>
                       </ResizablePanel>
@@ -616,7 +710,7 @@ export default function HomePage() {
                       <ResizablePanel defaultSize={50} minSize={20}>
                         <div className="h-full flex">
                           <div className="flex-1 min-w-0">
-                            <MarkdownPreview />
+                            <MarkdownPreview onImageClick={handleImageClick} />
                           </div>
                           {showToc && <TableOfContents />}
                         </div>
@@ -632,6 +726,7 @@ export default function HomePage() {
                   selectedFileId={selectedFileId}
                   cursorPosition={cursorPosition}
                   selectionLength={selectionLength}
+                  onStatsClick={() => setStatsDialogOpen(true)}
                 />
               </div>
             )}
@@ -673,12 +768,33 @@ export default function HomePage() {
         open={shortcutsDialogOpen}
         onOpenChange={setShortcutsDialogOpen}
       />
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        onOpenShortcuts={() => setShortcutsDialogOpen(true)}
+        onOpenStats={() => setStatsDialogOpen(true)}
+        onToggleFindReplace={() => toggleFindReplace("find")}
+        onInsertAtCursor={insertAtCursor}
+      />
+      <StatsDialog
+        open={statsDialogOpen}
+        onOpenChange={setStatsDialogOpen}
+      />
+      <ImageLightbox
+        key={lightboxKey}
+        images={lightboxImages}
+        initialIndex={lightboxIndex}
+        open={lightboxOpen}
+        onClose={() => setLightboxOpen(false)}
+      />
 
       {/* Footer */}
-      <footer className="px-4 py-2 border-t text-center text-xs text-muted-foreground bg-background">
-        <span>
-          CollabMD — Online Markdown Editor with Smart Attachment Management
-        </span>
+      <footer className="px-6 py-2.5 border-t bg-muted/20">
+        <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground/70">CollabMD</span>
+          <span className="text-border">&bull;</span>
+          <span>Online Markdown Editor with Smart Attachment Management</span>
+        </div>
       </footer>
     </div>
   );

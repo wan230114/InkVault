@@ -31,6 +31,9 @@ import {
   Link2Icon,
   UnlinkIcon,
   ListIcon as TocIcon,
+  SearchIcon,
+  BarChart3Icon,
+  CommandIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +48,9 @@ interface EditorToolbarProps {
   onRequestImageUpload: () => void;
   onExport?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenCommandPalette?: () => void;
+  onToggleFindReplace?: () => void;
+  onOpenStats?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -88,6 +94,9 @@ export default function EditorToolbar({
   onRequestImageUpload,
   onExport,
   onOpenShortcuts,
+  onOpenCommandPalette,
+  onToggleFindReplace,
+  onOpenStats,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -245,7 +254,7 @@ export default function EditorToolbar({
   const showTocToggle = viewMode === "preview" || viewMode === "split";
 
   return (
-    <div className="flex items-center gap-1 px-2 py-1.5 border-b bg-background/80 backdrop-blur-sm">
+    <div className="flex items-center gap-1.5 px-3 py-1.5 border-b bg-background/80 backdrop-blur-sm">
       {/* Sidebar toggle */}
       <Tooltip>
         <TooltipTrigger asChild>
@@ -306,7 +315,7 @@ export default function EditorToolbar({
       <Separator orientation="vertical" className="h-5 mx-1" />
 
       {/* Group 1: Text formatting */}
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-1">
         {textFormattingButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
@@ -315,7 +324,7 @@ export default function EditorToolbar({
       <Separator orientation="vertical" className="h-5 mx-1" />
 
       {/* Group 2: Headings */}
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-1">
         {headingButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
@@ -324,7 +333,7 @@ export default function EditorToolbar({
       <Separator orientation="vertical" className="h-5 mx-1" />
 
       {/* Group 3: Insert */}
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-1">
         {insertButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
@@ -446,6 +455,63 @@ export default function EditorToolbar({
           </Tooltip>
         ))}
       </div>
+
+      {/* Find & Replace */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={onToggleFindReplace}
+          >
+            <SearchIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Find &amp; Replace
+          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+            Ctrl+F
+          </kbd>
+        </TooltipContent>
+      </Tooltip>
+
+      {/* Command Palette */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={onOpenCommandPalette}
+          >
+            <CommandIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Command Palette
+          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+            Ctrl+K
+          </kbd>
+        </TooltipContent>
+      </Tooltip>
+
+      {/* Stats */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={onOpenStats}
+          >
+            <BarChart3Icon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Writing Statistics
+        </TooltipContent>
+      </Tooltip>
 
       <Separator orientation="vertical" className="h-5" />
 

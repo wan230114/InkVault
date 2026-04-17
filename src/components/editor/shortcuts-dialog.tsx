@@ -21,6 +21,10 @@ const shortcuts = [
   { keys: "Ctrl+B", description: "Toggle bold text" },
   { keys: "Ctrl+I", description: "Toggle italic text" },
   { keys: "Ctrl+P", description: "Toggle view mode (Editor / Split / Preview)" },
+  { keys: "Ctrl+K", description: "Open command palette" },
+  { keys: "Ctrl+F", description: "Find in file" },
+  { keys: "Ctrl+H", description: "Find and replace" },
+  { keys: "F2", description: "Rename selected file" },
   { keys: "Tab", description: "Insert 2 spaces" },
   { keys: "Ctrl+/", description: "Show keyboard shortcuts" },
 ];

@@ -121,11 +121,11 @@ export default function TableOfContents() {
       ref={containerRef}
     >
       {/* TOC Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b shrink-0">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-          <ListIcon className="h-3.5 w-3.5" />
+      <div className="flex items-center justify-between px-3 py-2.5 border-b shrink-0">
+        <div className="flex items-center gap-2 text-xs font-bold text-foreground uppercase tracking-wider">
+          <ListIcon className="h-4 w-4 text-emerald-500" />
           <span>Outline</span>
-          <span className="text-[10px] font-normal bg-muted px-1.5 py-0.5 rounded-full">
+          <span className="text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full">
             {headings.length}
           </span>
         </div>

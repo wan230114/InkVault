@@ -104,12 +104,34 @@ function CodeBlock({
   );
 }
 
+interface MarkdownPreviewProps {
+  onImageClick?: (src: string, alt: string) => void;
+}
+
+function parseImagesFromMarkdown(content: string): Array<{ src: string; alt: string }> {
+  const images: Array<{ src: string; alt: string }> = [];
+  // Match markdown image syntax: ![alt](src)
+  const imgRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+  let match;
+  while ((match = imgRegex.exec(content)) !== null) {
+    images.push({ alt: match[1] || "", src: match[2] });
+  }
+  // Also match HTML img tags: <img src="..." alt="...">
+  const htmlImgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*(?:alt=["']([^"']*)["'])?/gi;
+  while ((match = htmlImgRegex.exec(content)) !== null) {
+    images.push({ alt: match[2] || "", src: match[1] });
+  }
+  return images;
+}
+
 function MarkdownPreviewInner({
   content,
   onScroll,
+  onImageClick,
 }: {
   content: string;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
+  onImageClick?: (src: string, alt: string) => void;
 }) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -189,6 +211,10 @@ function MarkdownPreviewInner({
                   alt={alt || ""}
                   className="preview-img max-w-full rounded-lg border my-2 cursor-zoom-in"
                   loading="lazy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onImageClick?.(src, alt || "");
+                  }}
                   {...rest}
                 />
               );
@@ -288,7 +314,7 @@ function MarkdownPreviewInner({
   );
 }
 
-export default function MarkdownPreview() {
+export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) {
   const { activeContent, selectedFileId, syncScroll } = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const isSyncingRef = useRef(false);
@@ -373,7 +399,7 @@ export default function MarkdownPreview() {
 
   return (
     <div ref={containerRef} className="h-full">
-      <MarkdownPreviewInner content={activeContent} onScroll={handleScroll} />
+      <MarkdownPreviewInner content={activeContent} onScroll={handleScroll} onImageClick={onImageClick} />
     </div>
   );
 }

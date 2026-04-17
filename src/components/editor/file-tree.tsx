@@ -219,7 +219,7 @@ function FileItem({
           className={cn(
             "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-all duration-200",
             isSelected
-              ? "bg-emerald-500/10 text-foreground border-l-2 border-emerald-500 scale-[1.01]"
+              ? "bg-emerald-500/15 text-foreground border-l-2 border-emerald-500 scale-[1.01]"
               : "hover:bg-accent/50 hover:scale-[1.01] border-l-2 border-transparent hover:border-emerald-500/30"
           )}
           style={{ paddingLeft: `${depth * 12 + 20}px` }}

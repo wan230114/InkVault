@@ -45,6 +45,7 @@ interface EditorState {
   // Tab management
   openFiles: string[];
   unsavedFiles: Set<string>;
+  renamingId: string | null;
 
   // UI
   sidebarOpen: boolean;
@@ -77,6 +78,8 @@ interface EditorState {
   closeFile: (id: string) => void;
   closeOtherTabs: (id: string) => void;
   closeAllTabs: () => void;
+  startRename: (id: string) => void;
+  clearRename: () => void;
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -92,6 +95,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectionLength: 0,
   openFiles: [],
   unsavedFiles: new Set<string>(),
+  renamingId: null,
   sidebarOpen: true,
   viewMode: "split",
   syncScroll: true,
@@ -474,6 +478,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       savedContent: "",
       isDirty: false,
     });
+  },
+
+  startRename: (id: string) => {
+    set({ renamingId: id });
+  },
+
+  clearRename: () => {
+    set({ renamingId: null });
   },
 }));
 
