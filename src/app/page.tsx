@@ -15,6 +15,9 @@ import MarkdownPreview from "@/components/editor/markdown-preview";
 import EditorToolbar from "@/components/editor/editor-toolbar";
 import MoveDialog from "@/components/editor/move-dialog";
 import NewItemDialog from "@/components/editor/new-item-dialog";
+import WelcomeScreen from "@/components/editor/welcome-screen";
+import DeleteConfirmDialog from "@/components/editor/delete-confirm-dialog";
+import StatusBar from "@/components/editor/status-bar";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -24,7 +27,6 @@ import {
 import {
   SunIcon,
   MoonIcon,
-  FileTextIcon,
   PenLineIcon,
 } from "lucide-react";
 // Track active content for auto-save dependency
@@ -41,6 +43,7 @@ export default function HomePage() {
     selectedFileId,
     activeContent,
     isDirty,
+    files,
   } = useEditorStore();
 
   const { theme, setTheme } = useTheme();
@@ -88,6 +91,14 @@ export default function HomePage() {
   const [newItemType, setNewItemType] = useState<"file" | "folder">("file");
   const [newItemFolderId, setNewItemFolderId] = useState<string | null>(null);
 
+  // Delete confirmation state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteItem, setDeleteItem] = useState<{
+    id: string;
+    name: string;
+    type: "file" | "folder";
+  } | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Handlers
@@ -133,21 +144,39 @@ export default function HomePage() {
     []
   );
 
-  const handleDelete = useCallback(
-    async (id: string, type: "file" | "folder") => {
-      try {
-        if (type === "file") {
-          await useEditorStore.getState().deleteFile(id);
-        } else {
-          await useEditorStore.getState().deleteFolder(id);
-        }
-        toast.success("Deleted");
-      } catch {
-        toast.error("Failed to delete");
+  // Delete handler now shows confirmation dialog first
+  const handleDeleteRequest = useCallback(
+    (id: string, type: "file" | "folder") => {
+      // Find the item name for the confirmation dialog
+      const store = useEditorStore.getState();
+      if (type === "file") {
+        const file = store.files.find((f) => f.id === id);
+        setDeleteItem({ id, name: file?.name || "Unknown file", type });
+      } else {
+        const folder = store.folders.find((f) => f.id === id);
+        setDeleteItem({ id, name: folder?.name || "Unknown folder", type });
       }
+      setDeleteDialogOpen(true);
     },
     []
   );
+
+  const handleDeleteConfirm = useCallback(async () => {
+    if (!deleteItem) return;
+    try {
+      if (deleteItem.type === "file") {
+        await useEditorStore.getState().deleteFile(deleteItem.id);
+      } else {
+        await useEditorStore.getState().deleteFolder(deleteItem.id);
+      }
+      toast.success(`Deleted "${deleteItem.name}"`);
+    } catch {
+      toast.error("Failed to delete");
+    } finally {
+      setDeleteDialogOpen(false);
+      setDeleteItem(null);
+    }
+  }, [deleteItem]);
 
   const handleMove = useCallback(
     (id: string, type: "file" | "folder") => {
@@ -201,8 +230,8 @@ export default function HomePage() {
       const files = e.target.files;
       if (!files || files.length === 0) return;
 
-      const selectedFileId = useEditorStore.getState().selectedFileId;
-      if (!selectedFileId) {
+      const currentSelectedFileId = useEditorStore.getState().selectedFileId;
+      if (!currentSelectedFileId) {
         toast.error("Please select a file first");
         return;
       }
@@ -211,7 +240,7 @@ export default function HomePage() {
         if (file.type.startsWith("image/")) {
           const mdLink = await useEditorStore
             .getState()
-            .uploadAttachment(selectedFileId, file);
+            .uploadAttachment(currentSelectedFileId, file);
           if (mdLink) {
             insertAtCursor(`\n${mdLink}\n`);
           }
@@ -225,6 +254,29 @@ export default function HomePage() {
     },
     [insertAtCursor]
   );
+
+  // Export/download handler
+  const handleExport = useCallback(() => {
+    const store = useEditorStore.getState();
+    const fileId = store.selectedFileId;
+    if (!fileId) return;
+
+    const file = store.files.find((f) => f.id === fileId);
+    const fileName = file?.name || "untitled.md";
+    const fileContent = store.activeContent;
+
+    const blob = new Blob([fileContent], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    toast.success(`Exported "${fileName}"`);
+  }, []);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -339,7 +391,7 @@ export default function HomePage() {
                   onNewFile={handleNewFile}
                   onNewFolder={handleNewFolder}
                   onRename={handleRename}
-                  onDelete={handleDelete}
+                  onDelete={handleDeleteRequest}
                   onMove={handleMove}
                 />
               </ResizablePanel>
@@ -349,73 +401,58 @@ export default function HomePage() {
 
           {/* Editor Area */}
           <ResizablePanel defaultSize={sidebarOpen ? 80 : 100}>
-            <div className="flex flex-col h-full">
-              {/* Toolbar */}
-              <EditorToolbar
-                onInsertAtCursor={insertAtCursor}
-                onRequestImageUpload={handleRequestImageUpload}
+            {!selectedFileId ? (
+              /* Welcome screen when no file selected */
+              <WelcomeScreen
+                onNewFile={() => handleNewFile(null)}
+                onNewFolder={() => handleNewFolder(null)}
               />
+            ) : (
+              <div className="flex flex-col h-full">
+                {/* Toolbar */}
+                <EditorToolbar
+                  onInsertAtCursor={insertAtCursor}
+                  onRequestImageUpload={handleRequestImageUpload}
+                  onExport={handleExport}
+                />
 
-              {/* Editor + Preview */}
-              <div className="flex-1 overflow-hidden">
-                {viewMode === "editor" && (
-                  <div className="h-full editor-textarea">
-                    <MarkdownEditor onInsertLink={handleInsertLink} />
-                  </div>
-                )}
-                {viewMode === "preview" && (
-                  <div className="h-full">
-                    <MarkdownPreview />
-                  </div>
-                )}
-                {viewMode === "split" && (
-                  <ResizablePanelGroup direction="horizontal">
-                    <ResizablePanel defaultSize={50} minSize={20}>
-                      <div className="h-full border-r editor-textarea">
-                        <MarkdownEditor onInsertLink={handleInsertLink} />
-                      </div>
-                    </ResizablePanel>
-                    <ResizableHandle withHandle />
-                    <ResizablePanel defaultSize={50} minSize={20}>
-                      <div className="h-full">
-                        <MarkdownPreview />
-                      </div>
-                    </ResizablePanel>
-                  </ResizablePanelGroup>
-                )}
-              </div>
-
-              {/* Status Bar */}
-              <div className="flex items-center justify-between px-3 py-1 border-t text-xs text-muted-foreground bg-muted/30">
-                <div className="flex items-center gap-3">
-                  {selectedFileId && (
-                    <>
-                      <span>
-                        {activeContent.split("\n").length} lines
-                      </span>
-                      <span>
-                        {activeContent.length} characters
-                      </span>
-                    </>
+                {/* Editor + Preview */}
+                <div className="flex-1 overflow-hidden">
+                  {viewMode === "editor" && (
+                    <div className="h-full editor-textarea">
+                      <MarkdownEditor onInsertLink={handleInsertLink} />
+                    </div>
+                  )}
+                  {viewMode === "preview" && (
+                    <div className="h-full">
+                      <MarkdownPreview />
+                    </div>
+                  )}
+                  {viewMode === "split" && (
+                    <ResizablePanelGroup direction="horizontal">
+                      <ResizablePanel defaultSize={50} minSize={20}>
+                        <div className="h-full border-r editor-textarea">
+                          <MarkdownEditor onInsertLink={handleInsertLink} />
+                        </div>
+                      </ResizablePanel>
+                      <ResizableHandle withHandle />
+                      <ResizablePanel defaultSize={50} minSize={20}>
+                        <div className="h-full">
+                          <MarkdownPreview />
+                        </div>
+                      </ResizablePanel>
+                    </ResizablePanelGroup>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
-                  {isDirty && (
-                    <span className="flex items-center gap-1 text-amber-500">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                      Modified
-                    </span>
-                  )}
-                  {!isDirty && selectedFileId && (
-                    <span className="flex items-center gap-1 text-emerald-500">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      Saved
-                    </span>
-                  )}
-                  <span>Markdown</span>
-                </div>
+
+                {/* Status Bar */}
+                <StatusBar
+                  content={activeContent}
+                  isDirty={isDirty}
+                  selectedFileId={selectedFileId}
+                />
               </div>
-            </div>
+            )}
           </ResizablePanel>
         </ResizablePanelGroup>
       </main>
@@ -442,6 +479,13 @@ export default function HomePage() {
         onOpenChange={setNewItemDialogOpen}
         type={newItemType}
         defaultFolderId={newItemFolderId}
+      />
+      <DeleteConfirmDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        itemName={deleteItem?.name || ""}
+        itemType={deleteItem?.type || "file"}
+        onConfirm={handleDeleteConfirm}
       />
 
       {/* Footer */}

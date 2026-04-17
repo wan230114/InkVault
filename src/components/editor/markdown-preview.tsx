@@ -2,6 +2,7 @@
 
 import React from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useEditorStore } from "@/store/editor-store";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
@@ -13,6 +14,7 @@ function MarkdownPreviewInner({ content }: { content: string }) {
 
   return (
     <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
       components={{
         code(props: any) {
           const { children, className, node, ref, ...rest } = props;
@@ -47,7 +49,7 @@ function MarkdownPreviewInner({ content }: { content: string }) {
             <img
               src={src}
               alt={alt || ""}
-              className="max-w-full rounded-lg border my-2"
+              className="preview-img max-w-full rounded-lg border my-2 cursor-zoom-in"
               loading="lazy"
               {...rest}
             />
@@ -62,11 +64,33 @@ function MarkdownPreviewInner({ content }: { content: string }) {
             </div>
           );
         },
+        thead(props: any) {
+          return <thead className="bg-muted">{props.children}</thead>;
+        },
         th(props: any) {
           return (
             <th className="border border-border bg-muted px-3 py-1.5 text-left text-sm font-semibold">
               {props.children}
             </th>
+          );
+        },
+        tr(props: any) {
+          const { children, node, ...rest } = props;
+          // Check if this is a body row (not header) for striping
+          const isHeaderRow = (children as any)?.some?.(
+            (child: any) => child?.type === "th"
+          );
+          return (
+            <tr
+              className={
+                isHeaderRow
+                  ? ""
+                  : "even:bg-muted/30 odd:bg-transparent"
+              }
+              {...rest}
+            >
+              {children}
+            </tr>
           );
         },
         td(props: any) {
@@ -81,7 +105,7 @@ function MarkdownPreviewInner({ content }: { content: string }) {
           return (
             <a
               href={href}
-              className="text-emerald-600 dark:text-emerald-400 underline underline-offset-2 hover:text-emerald-700 dark:hover:text-emerald-300"
+              className="preview-link text-emerald-600 dark:text-emerald-400 underline underline-offset-2 hover:text-emerald-700 dark:hover:text-emerald-300"
               target="_blank"
               rel="noopener noreferrer"
               {...rest}

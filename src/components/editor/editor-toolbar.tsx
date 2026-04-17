@@ -23,6 +23,7 @@ import {
   MinusIcon,
   PanelLeftCloseIcon,
   PanelLeftIcon,
+  DownloadIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +42,7 @@ import {
 interface EditorToolbarProps {
   onInsertAtCursor: (text: string) => void;
   onRequestImageUpload: () => void;
+  onExport?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -82,6 +84,7 @@ function ToolbarButton({ icon, label, shortcut, onClick, active }: ToolbarButton
 export default function EditorToolbar({
   onInsertAtCursor,
   onRequestImageUpload,
+  onExport,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -245,7 +248,27 @@ export default function EditorToolbar({
         ))}
       </div>
 
-      <div className="flex-1" />
+      <Separator orientation="vertical" className="h-5" />
+
+      {/* Export */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={onExport}
+            disabled={!selectedFileId}
+          >
+            <DownloadIcon className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Export as .md
+        </TooltipContent>
+      </Tooltip>
+
+      <Separator orientation="vertical" className="h-5" />
 
       {/* View mode toggle */}
       <div className="flex items-center gap-0.5 bg-muted rounded-md p-0.5">

@@ -13,6 +13,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   const { activeContent, setActiveContent, selectedFileId, isLoading } = useEditorStore();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
+  const [activeLine, setActiveLine] = useState(1);
 
   // Sync scroll between editor and line numbers
   const handleScroll = useCallback(() => {
@@ -20,6 +21,30 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
     }
   }, []);
+
+  // Track active line (cursor position)
+  const handleSelect = useCallback(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const text = textarea.value.substring(0, textarea.selectionStart);
+    const line = text.split("\n").length;
+    setActiveLine(line);
+  }, []);
+
+  // Update active line on content change
+  const handleChange = useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setActiveContent(e.target.value);
+      // Recalculate active line
+      const textarea = textareaRef.current;
+      if (textarea) {
+        const text = textarea.value.substring(0, textarea.selectionStart);
+        const line = text.split("\n").length;
+        setActiveLine(line);
+      }
+    },
+    [setActiveContent]
+  );
 
   // Handle paste events for image upload
   const handlePaste = useCallback(
@@ -150,7 +175,12 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         {Array.from({ length: lineCount }, (_, i) => (
           <div
             key={i}
-            className="text-xs leading-6 text-muted-foreground/60 font-mono"
+            className={cn(
+              "text-xs leading-6 font-mono transition-colors duration-100",
+              i + 1 === activeLine
+                ? "text-emerald-500 font-semibold"
+                : "text-muted-foreground/60"
+            )}
           >
             {i + 1}
           </div>
@@ -161,7 +191,9 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       <textarea
         ref={textareaRef}
         value={activeContent}
-        onChange={(e) => setActiveContent(e.target.value)}
+        onChange={handleChange}
+        onSelect={handleSelect}
+        onClick={handleSelect}
         onScroll={handleScroll}
         onPaste={handlePaste}
         onDrop={handleDrop}
@@ -171,6 +203,10 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
           "placeholder:text-muted-foreground/50",
           !selectedFileId && "text-muted-foreground"
         )}
+        style={{
+          backgroundImage: "repeating-linear-gradient(transparent, transparent 1.5rem, oklch(0.7 0 0 / 6%) 1.5rem, oklch(0.7 0 0 / 6%) 1.5rem)",
+          backgroundSize: "100% 1.5rem",
+        }}
         placeholder={
           selectedFileId
             ? "Start writing markdown..."

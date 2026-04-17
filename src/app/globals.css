@@ -190,7 +190,8 @@
 }
 
 .markdown-preview li {
-  margin: 0.25rem 0;
+  margin: 0.35rem 0;
+  line-height: 1.6;
 }
 
 .markdown-preview pre {
@@ -207,6 +208,11 @@
   max-width: 100%;
   border-radius: 0.5rem;
   margin: 1rem 0;
+  transition: transform 0.2s ease;
+}
+
+.markdown-preview img:hover {
+  transform: scale(1.02);
 }
 
 .markdown-preview blockquote {
@@ -233,4 +239,21 @@
 .markdown-preview th {
   background: var(--accent);
   font-weight: 600;
+}
+
+/* Markdown preview link hover */
+.markdown-preview a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: text-decoration-thickness 0.15s ease, color 0.15s ease;
+}
+
+.markdown-preview a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Editor active line highlight */
+.active-line {
+  background-color: oklch(0.55 0.15 155 / 8%);
 }

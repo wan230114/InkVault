@@ -217,12 +217,12 @@ function FileItem({
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-colors",
+            "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-all duration-150",
             isSelected
-              ? "bg-accent text-accent-foreground"
-              : "hover:bg-accent/50"
+              ? "bg-emerald-500/10 text-foreground border-l-2 border-emerald-500"
+              : "hover:bg-accent/50 border-l-2 border-transparent hover:border-emerald-500/30"
           )}
-          style={{ paddingLeft: `${depth * 12 + 22}px` }}
+          style={{ paddingLeft: `${depth * 12 + 20}px` }}
           onClick={() => selectFile(file.id)}
         >
           {getIcon()}
