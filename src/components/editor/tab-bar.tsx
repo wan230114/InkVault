@@ -89,7 +89,7 @@ export default function TabBar() {
   if (openFiles.length === 0) return null;
 
   return (
-    <div className="flex items-center h-9 bg-muted/50 border-b shrink-0 select-none">
+    <div className="flex items-center h-9 bg-muted/50 border-b shrink-0 select-none shadow-[0_1px_2px_0_rgba(0,0,0,0.05)]">
       {/* Scrollable tab list */}
       <div
         ref={scrollRef}
@@ -109,7 +109,7 @@ export default function TabBar() {
                   className={cn(
                     "group relative flex items-center gap-1.5 h-full px-3 text-xs whitespace-nowrap transition-colors duration-150 min-w-0 max-w-[180px] shrink-0",
                     isActive
-                      ? "bg-background border-b-[3px] border-emerald-500 text-foreground"
+                      ? "bg-background text-foreground relative after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[3px] after:bg-gradient-to-r after:from-emerald-400 after:to-emerald-500"
                       : "text-muted-foreground hover:text-foreground hover:bg-accent/50 border-l border-border/50",
                     "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   )}

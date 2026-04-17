@@ -155,12 +155,13 @@
 }
 
 .markdown-preview h1 {
-  font-size: 2rem;
+  font-size: 1.875rem;
   font-weight: 700;
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
   padding-bottom: 0.3rem;
   border-bottom: 1px solid var(--border);
+  letter-spacing: -0.025em;
 }
 
 .markdown-preview h2 {
@@ -170,6 +171,7 @@
   margin-bottom: 0.5rem;
   padding-bottom: 0.25rem;
   border-bottom: 1px solid var(--border);
+  letter-spacing: -0.025em;
 }
 
 .markdown-preview h3 {
@@ -177,6 +179,7 @@
   font-weight: 600;
   margin-top: 1.25rem;
   margin-bottom: 0.5rem;
+  letter-spacing: -0.025em;
 }
 
 .markdown-preview p {
@@ -369,4 +372,29 @@ button:focus-visible,
 
 .animate-editor-fade {
   animation: editorFadeIn 200ms ease-out;
+}
+
+/* Dark mode preview divider */
+.dark .markdown-preview {
+  border-left-color: oklch(1 0 0 / 12%);
+}
+
+/* Toolbar button micro-interactions */
+.toolbar-btn:not(:disabled):hover {
+  transform: translateY(-0.5px);
+  transition: transform 0.1s ease;
+}
+.toolbar-btn:not(:disabled):active {
+  transform: translateY(0);
+  transition: transform 0.05s ease;
+}
+
+/* Editor textarea focus glow */
+.editor-textarea:focus-within {
+  box-shadow: inset 2px 0 0 0 oklch(0.55 0.15 155);
+}
+
+/* Smooth panel resize */
+[data-resizable-panel] {
+  transition: width 0.15s ease;
 }

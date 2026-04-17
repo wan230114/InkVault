@@ -37,6 +37,8 @@ import {
   Maximize2Icon,
   SparklesIcon,
   FileSearchIcon,
+  HistoryIcon,
+  ListTreeIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +59,8 @@ interface EditorToolbarProps {
   onToggleZenMode?: () => void;
   onOpenSnippets?: () => void;
   onOpenSearch?: () => void;
+  onVersionHistory?: () => void;
+  onGenerateTOC?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -75,7 +79,7 @@ function ToolbarButton({ icon, label, shortcut, onClick, active }: ToolbarButton
           variant="ghost"
           size="icon"
           className={cn(
-            "h-8 w-8",
+            "h-8 w-8 toolbar-btn",
             active && "bg-accent text-accent-foreground"
           )}
           onClick={onClick}
@@ -106,6 +110,8 @@ export default function EditorToolbar({
   onToggleZenMode,
   onOpenSnippets,
   onOpenSearch,
+  onVersionHistory,
+  onGenerateTOC,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -264,7 +270,7 @@ export default function EditorToolbar({
   const showTocToggle = viewMode === "preview" || viewMode === "split";
 
   return (
-    <div className="flex items-center gap-1.5 px-3 py-1.5 border-b bg-background/80 backdrop-blur-sm">
+    <div className="flex items-center gap-1.5 px-3 py-1.5 border-b bg-background/80 backdrop-blur-sm shadow-sm">
       {/* Sidebar toggle */}
       <Tooltip>
         <TooltipTrigger asChild>
@@ -492,7 +498,7 @@ export default function EditorToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="h-8 w-8 text-muted-foreground toolbar-btn"
             onClick={onOpenSearch}
           >
             <FileSearchIcon className="h-4 w-4" />
@@ -505,6 +511,50 @@ export default function EditorToolbar({
           </kbd>
         </TooltipContent>
       </Tooltip>
+
+      {/* Version History */}
+      {onVersionHistory && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground toolbar-btn"
+              onClick={onVersionHistory}
+            >
+              <HistoryIcon className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            Version History
+            <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+              Ctrl+Shift+H
+            </kbd>
+          </TooltipContent>
+        </Tooltip>
+      )}
+
+      {/* Generate TOC */}
+      {onGenerateTOC && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground toolbar-btn"
+              onClick={onGenerateTOC}
+            >
+              <ListTreeIcon className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            Generate Table of Contents
+            <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+              Ctrl+Shift+T
+            </kbd>
+          </TooltipContent>
+        </Tooltip>
+      )}
 
       {/* Snippets */}
       <Tooltip>

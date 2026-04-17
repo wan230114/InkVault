@@ -166,6 +166,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: activeContent }),
       });
+      // Create a revision snapshot (fire-and-forget)
+      fetch(`/api/files/${selectedFileId}/revisions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: activeContent }),
+      }).catch(() => {/* ignore revision failures */});
       set({ isDirty: false, savedContent: activeContent });
       // Remove from unsaved set
       const unsavedFiles = new Set(get().unsavedFiles);

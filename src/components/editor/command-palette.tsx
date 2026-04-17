@@ -37,6 +37,8 @@ import {
   Maximize2Icon,
   SparklesIcon,
   SearchIcon,
+  HistoryIcon,
+  ListTreeIcon,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -49,6 +51,9 @@ interface CommandPaletteProps {
   onToggleZenMode: () => void;
   onOpenSnippets: () => void;
   onOpenSearch: () => void;
+  onVersionHistory: () => void;
+  onGenerateTOC: () => void;
+  onExportDialog: () => void;
 }
 
 export default function CommandPalette({
@@ -61,6 +66,9 @@ export default function CommandPalette({
   onToggleZenMode,
   onOpenSnippets,
   onOpenSearch,
+  onVersionHistory,
+  onGenerateTOC,
+  onExportDialog,
 }: CommandPaletteProps) {
   const store = useEditorStore();
   const { theme, setTheme } = useTheme();
@@ -185,23 +193,12 @@ export default function CommandPalette({
             <span>{sidebarOpen ? "Hide Sidebar" : "Show Sidebar"}</span>
           </CommandItem>
           <CommandItem
-            value="export"
+            value="export md"
             onSelect={() => {
               runAction(() => {
                 const fileId = useEditorStore.getState().selectedFileId;
                 if (!fileId) return;
-                const s = useEditorStore.getState();
-                const file = s.files.find((f) => f.id === fileId);
-                const fileName = file?.name || "untitled.md";
-                const blob = new Blob([s.activeContent], { type: "text/markdown;charset=utf-8" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = fileName;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                onExportDialog();
               });
             }}
           >
@@ -275,6 +272,30 @@ export default function CommandPalette({
             <SearchIcon className="mr-2 h-4 w-4" />
             <span>Search in Files</span>
             <CommandShortcut>Ctrl+Shift+F</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="version history"
+            onSelect={() => runAction(onVersionHistory)}
+          >
+            <HistoryIcon className="mr-2 h-4 w-4" />
+            <span>Version History</span>
+            <CommandShortcut>Ctrl+Shift+H</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="export"
+            onSelect={() => runAction(onExportDialog)}
+          >
+            <DownloadIcon className="mr-2 h-4 w-4" />
+            <span>Export</span>
+            <CommandShortcut>Ctrl+Shift+E</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="generate table of contents"
+            onSelect={() => runAction(onGenerateTOC)}
+          >
+            <ListTreeIcon className="mr-2 h-4 w-4" />
+            <span>Generate Table of Contents</span>
+            <CommandShortcut>Ctrl+Shift+T</CommandShortcut>
           </CommandItem>
         </CommandGroup>
 

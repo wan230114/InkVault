@@ -77,7 +77,7 @@ function FolderItem({
         <ContextMenuTrigger asChild>
           <div
             className={cn(
-              "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm hover:bg-accent hover:scale-[1.01] text-sm group transition-all duration-150",
+              "flex items-center gap-1 px-2 py-1.5 my-px cursor-pointer rounded-sm hover:bg-accent hover:scale-[1.01] text-sm group transition-all duration-150",
               depth > 0 && "pl-" + Math.min(depth * 4, 16)
             )}
             style={{ paddingLeft: `${depth * 12 + 8}px` }}
@@ -210,8 +210,8 @@ function FileItem({
 
   // Get icon based on extension
   const getIcon = () => {
-    if (file.name.endsWith(".md")) return <FileTextIcon className="h-4 w-4 shrink-0 text-emerald-500" />;
-    return <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />;
+    if (file.name.endsWith(".md")) return <FileTextIcon className={cn("h-4 w-4 shrink-0", isSelected ? "text-emerald-500 dark:text-emerald-400" : "text-emerald-500/80 dark:text-foreground/50")} />;
+    return <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground dark:text-foreground/50" />;
   };
 
   return (
@@ -219,7 +219,7 @@ function FileItem({
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "flex items-center gap-1 px-2 py-1.5 cursor-pointer rounded-sm text-sm group transition-all duration-150",
+            "flex items-center gap-1 px-2 py-1.5 my-px cursor-pointer rounded-sm text-sm group transition-all duration-150",
             isSelected
               ? "bg-emerald-500/15 text-foreground border-l-2 border-emerald-500 scale-[1.01]"
               : "hover:bg-accent/80 hover:scale-[1.01] border-l-2 border-transparent hover:border-emerald-500/30"

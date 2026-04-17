@@ -115,14 +115,14 @@ export default function TableOfContents() {
   return (
     <div
       className={cn(
-        "w-48 shrink-0 border-l bg-background flex flex-col transition-all duration-200",
+        "w-52 shrink-0 border-l-2 bg-background dark:bg-background/50 flex flex-col transition-all duration-200",
         !tocVisible && "w-0 border-l-0 overflow-hidden"
       )}
       ref={containerRef}
     >
       {/* TOC Header */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b shrink-0">
-        <div className="flex items-center gap-2 text-xs font-bold text-foreground uppercase tracking-wider">
+        <div className="flex items-center gap-2 text-xs font-bold text-foreground dark:text-foreground/90 uppercase tracking-wider">
           <ListIcon className="h-4 w-4 text-emerald-500" />
           <span>Outline</span>
           <span className="text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full">
@@ -155,10 +155,10 @@ export default function TableOfContents() {
                 key={heading.id}
                 className={cn(
                   "w-full text-left px-2 py-1.5 my-0.5 text-xs rounded-sm truncate transition-colors duration-100",
-                  "hover:text-emerald-500 hover:bg-emerald-500/5",
+                  "hover:text-emerald-500 hover:bg-emerald-500/5 dark:hover:text-muted-foreground",
                   isActive
                     ? "text-emerald-500 font-medium bg-emerald-500/5"
-                    : "text-muted-foreground"
+                    : "text-muted-foreground dark:text-muted-foreground/70"
                 )}
                 style={{ paddingLeft: `${indent + 8}px` }}
                 onClick={() => scrollToHeading(heading.id)}

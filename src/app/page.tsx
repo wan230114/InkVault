@@ -28,6 +28,10 @@ import ImageLightbox from "@/components/editor/image-lightbox";
 import ZenModeToolbar from "@/components/editor/zen-mode";
 import SnippetDialog from "@/components/editor/snippet-dialog";
 import SearchDialog from "@/components/editor/search-dialog";
+import VersionHistory from "@/components/editor/version-history";
+import ExportDialog from "@/components/editor/export-dialog";
+import WritingGoals from "@/components/editor/writing-goals";
+import { generateTOC } from "@/lib/generate-toc";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -288,6 +292,12 @@ export default function HomePage() {
   // Search dialog state
   const [searchDialogOpen, setSearchDialogOpen] = useState(false);
 
+  // Version history state
+  const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
+
+  // Export dialog state
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track previous selectedFileId for fade animation
@@ -455,27 +465,27 @@ export default function HomePage() {
     [insertAtCursor]
   );
 
-  // Export/download handler
+  // Export handler - now opens the export dialog
   const handleExport = useCallback(() => {
+    setExportDialogOpen(true);
+  }, []);
+
+  // Generate TOC handler
+  const handleGenerateTOC = useCallback(() => {
     const store = useEditorStore.getState();
-    const fileId = store.selectedFileId;
-    if (!fileId) return;
-
-    const file = store.files.find((f) => f.id === fileId);
-    const fileName = file?.name || "untitled.md";
-    const fileContent = store.activeContent;
-
-    const blob = new Blob([fileContent], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    toast.success(`Exported "${fileName}"`);
+    if (!store.activeContent.trim()) {
+      toast.error("No content to generate TOC from");
+      return;
+    }
+    const toc = generateTOC(store.activeContent);
+    if (!toc) {
+      toast.error("No headings found in the document");
+      return;
+    }
+    // Insert TOC at the top of the document
+    const newContent = toc + "\n---\n\n" + store.activeContent;
+    store.setActiveContent(newContent);
+    toast.success("Table of Contents generated");
   }, []);
 
   // Image click handler for lightbox
@@ -497,6 +507,11 @@ export default function HomePage() {
       setFindReplaceMode(mode || "find");
       return true;
     });
+  }, []);
+
+  // Version history handler
+  const handleVersionHistory = useCallback(() => {
+    setVersionHistoryOpen(true);
   }, []);
 
   // Zen mode handler
@@ -554,6 +569,27 @@ export default function HomePage() {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "F") {
         e.preventDefault();
         setSearchDialogOpen(true);
+        return;
+      }
+
+      // Ctrl+Shift+H: Version History
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "H") {
+        e.preventDefault();
+        setVersionHistoryOpen(true);
+        return;
+      }
+
+      // Ctrl+Shift+E: Export
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "E") {
+        e.preventDefault();
+        setExportDialogOpen(true);
+        return;
+      }
+
+      // Ctrl+Shift+T: Generate TOC
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "T") {
+        e.preventDefault();
+        handleGenerateTOC();
         return;
       }
 
@@ -765,6 +801,8 @@ export default function HomePage() {
                     onToggleZenMode={toggleZenMode}
                     onOpenSnippets={() => setSnippetDialogOpen(true)}
                     onOpenSearch={() => setSearchDialogOpen(true)}
+                    onVersionHistory={handleVersionHistory}
+                    onGenerateTOC={handleGenerateTOC}
                   />
                 )}
 
@@ -799,7 +837,7 @@ export default function HomePage() {
                   {viewMode === "split" && (
                     <ResizablePanelGroup direction="horizontal">
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full border-r-2 editor-textarea animate-editor-fade">
+                        <div className="h-full border-r-2 dark:border-r-foreground/10 editor-textarea animate-editor-fade">
                           <MarkdownEditor onInsertLink={handleInsertLink} />
                         </div>
                       </ResizablePanel>
@@ -884,6 +922,9 @@ export default function HomePage() {
         onToggleZenMode={toggleZenMode}
         onOpenSnippets={() => setSnippetDialogOpen(true)}
         onOpenSearch={() => setSearchDialogOpen(true)}
+        onVersionHistory={handleVersionHistory}
+        onGenerateTOC={handleGenerateTOC}
+        onExportDialog={() => setExportDialogOpen(true)}
       />
       <StatsDialog
         open={statsDialogOpen}
@@ -905,11 +946,22 @@ export default function HomePage() {
         open={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
       />
+      <VersionHistory
+        open={versionHistoryOpen}
+        onOpenChange={setVersionHistoryOpen}
+      />
+      <ExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+      />
+
+      {/* Writing Goals floating panel */}
+      {!zenMode && selectedFileId && <WritingGoals />}
 
       {/* Footer - hidden in zen mode */}
       {!zenMode && (
-        <footer className="px-6 py-2.5 border-t bg-muted/20 dark:text-muted-foreground/70">
-          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+        <footer className="px-6 py-1.5 border-t border-border/50 bg-muted/20 dark:text-muted-foreground/70">
+          <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
             <span className="font-medium text-foreground/70">CollabMD</span>
             <span className="text-border">&bull;</span>
             <span>Online Markdown Editor with Smart Attachment Management</span>

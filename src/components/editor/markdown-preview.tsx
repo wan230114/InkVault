@@ -48,7 +48,7 @@ function CodeBlock({
     try {
       await navigator.clipboard.writeText(codeText);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 1500);
     } catch {
       // Fallback
       const textarea = document.createElement("textarea");
@@ -58,12 +58,14 @@ function CodeBlock({
       document.execCommand("copy");
       document.body.removeChild(textarea);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 1500);
     }
   }, [codeText]);
 
   return (
-    <div className="relative group my-3">
+    <div className="relative group my-3 rounded-lg overflow-hidden shadow-sm">
+      {/* Subtle gradient background */}
+      <div className="absolute inset-0 bg-gradient-to-br from-muted/30 to-transparent pointer-events-none" />
       {/* Language badge + copy button */}
       <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
         <span className="text-[10px] font-mono text-white/50 bg-white/10 px-1.5 py-0.5 rounded backdrop-blur-sm">
@@ -78,6 +80,7 @@ function CodeBlock({
           )}
           onClick={handleCopy}
           title={copied ? "Copied!" : "Copy code"}
+          aria-label={copied ? "Copied!" : "Copy code"}
         >
           {copied ? (
             <CheckIcon className="h-3.5 w-3.5" />

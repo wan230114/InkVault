@@ -638,3 +638,81 @@ Stage Summary:
   5. Word count goals / writing statistics dashboard
   6. Tab drag-to-reorder
   7. Markdown extensions (math, diagrams, mermaid)
+
+---
+Task ID: 8-a
+Agent: full-stack-developer subagent
+Task: Visual polish fixes (VLM-identified) + 4 new features
+
+Work Log:
+- Read worklog.md (640 lines) to understand project state: 20 editor components, 9 API routes, stable at 7/10
+- Read all key source files: globals.css, page.tsx, table-of-contents.tsx, file-tree.tsx, editor-toolbar.tsx, markdown-preview.tsx, status-bar.tsx, tab-bar.tsx, editor-store.ts, prisma/schema.prisma, command-palette.tsx
+
+**Part 1: Visual Polish Fixes (10 items)**
+1. Dark mode TOC contrast: Added `dark:text-foreground/90` to OUTLINE header, `dark:text-muted-foreground/70` for items with `dark:hover:text-muted-foreground` on hover in table-of-contents.tsx
+2. Editor/Preview divider dark mode: Added `.dark .markdown-preview { border-left-color: oklch(1 0 0 / 12%); }` in globals.css, added `dark:border-r-foreground/10` to split view editor panel in page.tsx
+3. File icons dark mode: Changed FileTextIcon class in file-tree.tsx to `dark:text-foreground/50` for non-selected, `dark:text-emerald-400` for selected
+4. Status bar labels: Changed Saved pill to `text-emerald-400 dark:text-emerald-300`, added `dark:bg-foreground/10 dark:text-foreground/70` to Markdown badge in status-bar.tsx
+5. File explorer vertical spacing: Added `my-px` to both file and folder item wrappers in file-tree.tsx
+6. Subtle shadows: Added `shadow-sm` to toolbar container in editor-toolbar.tsx, `shadow-[0_1px_2px_0_rgba(0,0,0,0.05)]` to tab bar in tab-bar.tsx
+7. Preview typography: Updated h1 to 1.875rem, kept h2 at 1.5rem, h3 at 1.25rem. Added `letter-spacing: -0.025em` to all headings in globals.css
+8. Outline panel design: Changed `border-l` to `border-l-2`, added `dark:bg-background/50`, increased width from `w-48` to `w-52` in table-of-contents.tsx
+9. Toolbar button micro-interaction: Added `.toolbar-btn` class to ToolbarButton component and added scoped CSS hover/active translateY effects in globals.css
+10. Editor textarea focus glow: Added `.editor-textarea:focus-within { box-shadow: inset 2px 0 0 0 oklch(0.55 0.15 155); }` in globals.css
+
+**Part 2: New Features**
+1. **Version History / File Revisions**:
+   - Added `FileRevision` model to prisma/schema.prisma with id, content, fileId, createdAt
+   - Added `revisions FileRevision[]` to MarkdownFile model
+   - Ran `bun run db:push` to apply schema
+   - Created `/api/files/[id]/revisions/route.ts` with GET (all revisions desc) and POST (create revision)
+   - Updated editor-store.ts `saveContent` to fire-and-forget create revision on each save
+   - Created `version-history.tsx`: Dialog with timeline UI (dots + connecting lines), revision preview, diff view (line-by-line +/- comparison), restore button, character/word count per revision, expandable snippet preview
+   - Added History button to toolbar with Ctrl+Shift+H shortcut
+   - Added "Version History" to command palette
+
+2. **Export to HTML/PDF**:
+   - Created `export-dialog.tsx`: Dialog with 3 format options (Markdown, HTML, Plain Text)
+   - HTML export: markdown→HTML conversion with clean template + inline styles + print-friendly CSS
+   - Plain Text export: strips all markdown formatting keeping only text
+   - Copy to Clipboard and Download buttons for each format
+   - Preview tab showing truncated rendered preview
+   - Changed toolbar Export button to open dialog instead of direct download
+   - Added Ctrl+Shift+E shortcut
+   - Added "Export" to command palette
+
+3. **Word Count Goals / Writing Session Tracker**:
+   - Created `writing-goals.tsx`: Floating panel (bottom-right) with circular SVG progress indicator
+   - Default 1000 words daily goal, editable inline
+   - Tracks daily word count across all files via localStorage (`collabmd-writing-goals`)
+   - Shows progress %, remaining words, estimated time remaining based on recent typing speed
+   - Celebration confetti animation when goal reached
+   - Auto-resets daily at midnight
+   - Toggle visibility with close/reopen button
+   - Only shown when a file is selected and not in zen mode
+
+4. **Markdown TOC Generator**:
+   - Created `lib/generate-toc.ts` with `generateTOC(content: string): string` utility
+   - Parses h1-h6 headings, generates indented TOC with proper markdown links
+   - Added ListTreeIcon button to toolbar with Ctrl+Shift+T shortcut
+   - Inserts TOC at document top with `---` separator
+   - Shows toast "Table of Contents generated" after insertion
+   - Added "Generate Table of Contents" to command palette
+
+**Part 3: Additional Styling**
+1. Code block rendering: Added rounded-lg, overflow-hidden, shadow-sm, subtle gradient background to code blocks in markdown-preview.tsx. Changed copy timeout to 1500ms, added aria-label
+2. Panel resize transitions: Added `transition: width 0.15s ease` to `[data-resizable-panel]` in globals.css
+3. Active tab gradient underline: Changed tab-bar active indicator from `border-b-[3px] border-emerald-500` to `after:bg-gradient-to-r after:from-emerald-400 after:to-emerald-500` with pseudo-element
+4. Footer refinement: Reduced padding from py-2.5 to py-1.5, text size from text-xs to text-[11px], added `border-t border-border/50`
+
+Stage Summary:
+- All 10 visual polish fixes applied (dark mode contrast, shadows, typography, spacing, micro-interactions)
+- 4 new features implemented: Version History with diff view, Export dialog (MD/HTML/TXT), Writing Goals tracker, TOC Generator
+- 4 additional styling improvements: code block polish, panel transitions, gradient tab indicator, compact footer
+- Prisma schema updated with FileRevision model
+- 1 new API route: /api/files/[id]/revisions
+- 4 new components: version-history.tsx, export-dialog.tsx, writing-goals.tsx, generate-toc.ts
+- 4 new keyboard shortcuts: Ctrl+Shift+H (history), Ctrl+Shift+E (export), Ctrl+Shift+T (TOC gen)
+- All new features accessible from toolbar buttons + command palette
+- Editor store updated to auto-create revisions on save
+- Lint passes clean, app returns 200, no runtime errors

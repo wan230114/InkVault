@@ -19,14 +19,23 @@ model Folder {
 }
 
 model MarkdownFile {
-  id           String       @id @default(cuid())
+  id           String          @id @default(cuid())
   name         String
-  content      String       @default("")
+  content      String          @default("")
   folderId     String?
-  folder       Folder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  folder       Folder?         @relation(fields: [folderId], references: [id], onDelete: SetNull)
   attachments  Attachment[]
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  revisions    FileRevision[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+model FileRevision {
+  id        String       @id @default(cuid())
+  content   String
+  fileId    String
+  file      MarkdownFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
 }
 
 model Attachment {

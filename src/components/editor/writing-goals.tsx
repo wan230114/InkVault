@@ -1,0 +1,276 @@
+"use client";
+
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useEditorStore } from "@/store/editor-store";
+import { cn } from "@/lib/utils";
+import {
+  TargetIcon,
+  XIcon,
+  Edit3Icon,
+  CheckIcon,
+  PartyPopperIcon,
+} from "lucide-react";
+
+const STORAGE_KEY = "collabmd-writing-goals";
+
+interface GoalsData {
+  date: string;
+  dailyWordCount: number;
+  goal: number;
+  timestamps: number[];
+}
+
+function getToday(): string {
+  return new Date().toISOString().split("T")[0];
+}
+
+function loadData(): GoalsData {
+  if (typeof window === "undefined") {
+    return { date: getToday(), dailyWordCount: 0, goal: 1000, timestamps: [] };
+  }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw) as GoalsData;
+      const today = getToday();
+      if (data.date === today) {
+        return data;
+      }
+      // Reset for new day
+      return { date: today, dailyWordCount: 0, goal: data.goal, timestamps: [] };
+    }
+  } catch {
+    // ignore
+  }
+  return { date: getToday(), dailyWordCount: 0, goal: 1000, timestamps: [] };
+}
+
+function saveData(data: GoalsData) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+export default function WritingGoals() {
+  const { activeContent } = useEditorStore();
+  const [visible, setVisible] = useState(true);
+  const [data, setData] = useState<GoalsData | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editValue, setEditValue] = useState("1000");
+  const [celebrating, setCelebrating] = useState(false);
+  const prevWordCountRef = useRef(0);
+  const editInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setData(loadData());
+  }, []);
+
+  const currentWordCount = useMemo(() => {
+    return activeContent.trim() ? activeContent.trim().split(/\s+/).length : 0;
+  }, [activeContent]);
+
+  // Track word count changes
+  useEffect(() => {
+    if (!data) return;
+    const newWords = Math.max(0, currentWordCount - prevWordCountRef.current);
+    if (newWords > 0) {
+      const newData = {
+        ...data,
+        dailyWordCount: data.dailyWordCount + newWords,
+        timestamps: [...data.timestamps, Date.now()],
+      };
+      setData(newData);
+      saveData(newData);
+
+      // Check if goal reached
+      if (data.dailyWordCount < data.goal && newData.dailyWordCount >= data.goal) {
+        setCelebrating(true);
+        setTimeout(() => setCelebrating(false), 3000);
+      }
+    }
+    prevWordCountRef.current = currentWordCount;
+  }, [currentWordCount, data]);
+
+  // Focus edit input
+  useEffect(() => {
+    if (editing && editInputRef.current) {
+      editInputRef.current.focus();
+      editInputRef.current.select();
+    }
+  }, [editing]);
+
+  const handleSaveGoal = useCallback(() => {
+    const val = parseInt(editValue);
+    if (isNaN(val) || val < 1) return;
+    if (data) {
+      const newData = { ...data, goal: val };
+      setData(newData);
+      saveData(newData);
+    }
+    setEditing(false);
+  }, [editValue, data]);
+
+  if (!data || !visible) return null;
+
+  const progress = Math.min(100, Math.round((data.dailyWordCount / data.goal) * 100));
+  const remaining = Math.max(0, data.goal - data.dailyWordCount);
+
+  // Estimate time remaining based on recent typing speed
+  const recentTimestamps = data.timestamps.filter(
+    (t) => Date.now() - t < 5 * 60 * 1000 // last 5 minutes
+  );
+  const timeRemaining =
+    recentTimestamps.length > 2
+      ? Math.round(
+          (remaining / (data.dailyWordCount / (recentTimestamps.length * 30))) * 30
+        )
+      : null;
+
+  const circumference = 2 * Math.PI * 36;
+  const strokeDashoffset = circumference - (progress / 100) * circumference;
+
+  return (
+    <>
+      {/* Floating panel */}
+      <div
+        className={cn(
+          "fixed bottom-10 right-4 z-30 bg-background border rounded-xl shadow-lg p-3 transition-all duration-200",
+          "w-48",
+          celebrating && "scale-105"
+        )}
+      >
+        {/* Close button */}
+        <button
+          className="absolute top-2 right-2 h-5 w-5 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground transition-colors"
+          onClick={() => setVisible(false)}
+          title="Hide goals"
+        >
+          <XIcon className="h-3 w-3" />
+        </button>
+
+        <div className="flex items-start gap-3">
+          {/* Circular progress */}
+          <div className="relative shrink-0">
+            <svg width="80" height="80" viewBox="0 0 80 80" className="-rotate-90">
+              <circle
+                cx="40"
+                cy="40"
+                r="36"
+                fill="none"
+                stroke="currentColor"
+                className="text-muted/50"
+                strokeWidth="4"
+              />
+              <circle
+                cx="40"
+                cy="40"
+                r="36"
+                fill="none"
+                stroke="currentColor"
+                className={cn(
+                  progress >= 100 ? "text-emerald-400" : "text-emerald-500"
+                )}
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+                style={{ transition: "stroke-dashoffset 0.5s ease" }}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-lg font-bold leading-none">{progress}%</span>
+              <span className="text-[9px] text-muted-foreground mt-0.5">
+                {data.dailyWordCount}/{data.goal}
+              </span>
+            </div>
+          </div>
+
+          {/* Info */}
+          <div className="flex-1 min-w-0 pt-1">
+            <div className="text-xs font-medium flex items-center gap-1 mb-1">
+              <TargetIcon className="h-3 w-3 text-emerald-500" />
+              Daily Goal
+            </div>
+
+            {editing ? (
+              <div className="flex items-center gap-1">
+                <input
+                  ref={editInputRef}
+                  type="number"
+                  min={1}
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleSaveGoal();
+                    if (e.key === "Escape") setEditing(false);
+                  }}
+                  className="w-16 h-6 text-xs border rounded px-1.5 bg-background"
+                />
+                <button
+                  className="h-6 w-6 flex items-center justify-center rounded hover:bg-accent text-emerald-500"
+                  onClick={handleSaveGoal}
+                >
+                  <CheckIcon className="h-3 w-3" />
+                </button>
+              </div>
+            ) : (
+              <button
+                className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors"
+                onClick={() => {
+                  setEditValue(String(data.goal));
+                  setEditing(true);
+                }}
+              >
+                <Edit3Icon className="h-2.5 w-2.5" />
+                {data.goal.toLocaleString()} words
+              </button>
+            )}
+
+            {remaining > 0 ? (
+              <div className="text-[10px] text-muted-foreground mt-1">
+                {remaining} remaining
+                {timeRemaining !== null && timeRemaining > 0 && (
+                  <span> · ~{timeRemaining}m left</span>
+                )}
+              </div>
+            ) : (
+              <div className="text-[10px] text-emerald-500 font-medium mt-1 flex items-center gap-0.5">
+                <PartyPopperIcon className="h-2.5 w-2.5" />
+                Goal reached!
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Celebration confetti */}
+        {celebrating && (
+          <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-xl">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div
+                key={i}
+                className="absolute w-1.5 h-1.5 rounded-full animate-bounce"
+                style={{
+                  backgroundColor: ["#10b981", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899"][i % 6],
+                  left: `${10 + (i * 7)}%`,
+                  top: `${10 + (i * 5)}%`,
+                  animationDelay: `${i * 50}ms`,
+                  animationDuration: `${0.4 + Math.random() * 0.4}s`,
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Toggle button in bottom-right (shown when panel is hidden) */}
+      {!visible && (
+        <button
+          className="fixed bottom-10 right-4 z-30 h-8 w-8 flex items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg hover:bg-emerald-600 transition-colors"
+          onClick={() => setVisible(true)}
+          title="Show writing goals"
+        >
+          <TargetIcon className="h-4 w-4" />
+        </button>
+      )}
+    </>
+  );
+}

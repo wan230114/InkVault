@@ -119,14 +119,14 @@ export default function StatusBar({
           </StatusBarItem>
         ) : (
           <StatusBarItem title="All changes saved">
-            <span className="flex items-center gap-1 text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+            <span className="flex items-center gap-1 text-emerald-400 dark:text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full">
               <CircleDotIcon className="h-3.5 w-3.5" />
               Saved
             </span>
           </StatusBarItem>
         )}
         <StatusBarSeparator />
-        <span className="bg-muted px-2 py-0.5 rounded-full text-xs font-medium">
+        <span className="bg-muted dark:bg-foreground/10 px-2 py-0.5 rounded-full text-xs font-medium text-muted-foreground dark:text-foreground/70">
           Markdown
         </span>
       </div>
