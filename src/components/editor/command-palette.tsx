@@ -45,6 +45,8 @@ import {
   Wand2Icon,
   Table2Icon,
   ClockIcon,
+  PrinterIcon,
+  AlignCenterIcon,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -358,6 +360,22 @@ export default function CommandPalette({
               <CommandShortcut>Ctrl+Z</CommandShortcut>
             </CommandItem>
           )}
+          <CommandItem
+            value="typewriter mode"
+            onSelect={() => runAction(() => useEditorStore.getState().setTypewriterMode(!useEditorStore.getState().typewriterMode))}
+          >
+            <AlignCenterIcon className="mr-2 h-4 w-4" />
+            <span>{useEditorStore.getState().typewriterMode ? "Exit Typewriter Mode" : "Typewriter Mode"}</span>
+            <CommandShortcut>Ctrl+Shift+M</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="print preview"
+            onSelect={() => runAction(() => {})}
+          >
+            <PrinterIcon className="mr-2 h-4 w-4" />
+            <span>Print Preview</span>
+            <CommandShortcut>Ctrl+Shift+P</CommandShortcut>
+          </CommandItem>
         </CommandGroup>
 
         <CommandSeparator />

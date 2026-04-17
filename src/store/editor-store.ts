@@ -78,6 +78,7 @@ interface EditorState {
   fileTagsDialogFileId: string | null;
   fileHistory: HistoryEntry[];
   historyIndex: number;
+  typewriterMode: boolean;
 
   // Actions
   fetchTree: () => Promise<void>;
@@ -101,6 +102,7 @@ interface EditorState {
   setSyncScroll: (sync: boolean) => void;
   setTocVisible: (visible: boolean) => void;
   setZenMode: (zen: boolean) => void;
+  setTypewriterMode: (enabled: boolean) => void;
   setWordWrap: (wrap: boolean) => void;
   setMinimapVisible: (visible: boolean) => void;
   setEditorTheme: (theme: string) => void;
@@ -145,6 +147,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   syncScroll: true,
   tocVisible: true,
   zenMode: false,
+  typewriterMode: false,
   starredFiles: new Set<string>(JSON.parse(typeof window !== 'undefined' ? localStorage.getItem('collabmd-starred') || '[]' : '[]')),
   notifications: [],
   wordWrap: true,
@@ -484,6 +487,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setSyncScroll: (sync: boolean) => set({ syncScroll: sync }),
   setTocVisible: (visible: boolean) => set({ tocVisible: visible }),
   setZenMode: (zen: boolean) => set({ zenMode: zen }),
+  setTypewriterMode: (enabled: boolean) => set({ typewriterMode: enabled }),
   setWordWrap: (wrap: boolean) => set({ wordWrap: wrap }),
   setMinimapVisible: (visible: boolean) => set({ minimapVisible: visible }),
   setEditorTheme: (theme: string) => {

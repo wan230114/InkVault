@@ -201,6 +201,7 @@
   margin: 1rem 0;
   border-radius: 0.5rem;
   overflow-x: auto;
+  border-left: 4px solid oklch(0.55 0.15 155 / 30%);
 }
 
 .markdown-preview code {
@@ -220,10 +221,16 @@
 
 .markdown-preview blockquote {
   margin: 1rem 0;
-  padding: 0.5rem 1rem;
+  padding: 0.75rem 1.25rem;
   border-left: 4px solid oklch(0.55 0.15 155);
-  background: var(--accent);
-  border-radius: 0 0.25rem 0.25rem 0;
+  background: oklch(0.55 0.15 155 / 5%);
+  border-radius: 0 0.5rem 0.5rem 0;
+  color: oklch(0.3 0 0);
+}
+
+.dark .markdown-preview blockquote {
+  color: oklch(0.85 0 0);
+  background: oklch(0.55 0.15 155 / 8%);
 }
 
 .markdown-preview table {
@@ -394,6 +401,15 @@ button:focus-visible,
   box-shadow: inset 2px 0 0 0 oklch(0.55 0.15 155);
 }
 
+/* Subtle panel depth */
+[data-resizable-panel-group="horizontal"] > [data-resizable-panel] {
+  box-shadow: inset 0 1px 0 0 oklch(0 0 0 / 4%);
+}
+
+.dark [data-resizable-panel-group="horizontal"] > [data-resizable-panel] {
+  box-shadow: inset 0 1px 0 0 oklch(1 1 1 / 6%);
+}
+
 /* Smooth panel resize */
 [data-resizable-panel] {
   transition: width 0.15s ease;
@@ -431,7 +447,66 @@ button:focus-visible,
   background-color: var(--editor-accent-light, oklch(0.55 0.15 155 / 8%));
 }
 
+/* Smooth hover for tree items */
+.tree-item-hover {
+  transition: background-color 0.12s ease, transform 0.12s ease;
+}
+
+/* Better table styling in preview */
+.markdown-preview table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.markdown-preview thead tr {
+  background: var(--muted);
+}
+
+.markdown-preview tbody tr:nth-child(even) {
+  background: oklch(0.55 0.15 155 / 3%);
+}
+
+.dark .markdown-preview tbody tr:nth-child(even) {
+  background: oklch(0.55 0.15 155 / 5%);
+}
+
 /* Print styles */
+/* Sidebar toggle icon rotation */
+button[aria-label="Toggle Sidebar"] svg,
+button svg {
+  transition: transform 0.2s ease;
+}
+
+/* Print Preview styles */
+.print-preview-container {
+  background: #f0f0f0;
+  min-height: 100vh;
+}
+
+.print-preview-page {
+  background: white;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.06);
+  border-radius: 2px;
+}
+
+.print-preview-page .markdown-preview {
+  padding: 2cm !important;
+  overflow: visible !important;
+  height: auto !important;
+}
+
+.print-preview-page .markdown-preview article {
+  max-width: 100% !important;
+}
+
+.print-preview-page .prose pre {
+  border-left: 4px solid #10b981;
+  background: #f5f5f5 !important;
+}
+
 @media print {
   /* Hide all UI chrome */
   header,

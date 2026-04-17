@@ -182,7 +182,7 @@ function MarkdownPreviewInner({
   }
 
   return (
-    <div className="markdown-preview overflow-y-auto h-full p-6 md:p-8 lg:p-10" onScroll={onScroll}>
+    <div className="markdown-preview overflow-y-auto h-full p-8 md:p-10 lg:p-12" onScroll={onScroll}>
       <article className="prose prose-sm dark:prose-invert max-w-3xl mx-auto prose-headings:font-semibold prose-p:leading-7 prose-pre:p-0 prose-img:my-3">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}

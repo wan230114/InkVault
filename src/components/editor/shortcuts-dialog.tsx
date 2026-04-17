@@ -36,6 +36,8 @@ const shortcuts = [
   { keys: "Ctrl+Z", description: "Undo file history" },
   { keys: "Ctrl+Shift+Z / Ctrl+Y", description: "Redo file history" },
   { keys: "Drag & Drop", description: "Import .md files from desktop" },
+  { keys: "Ctrl+Shift+M", description: "Toggle Typewriter Mode" },
+  { keys: "Ctrl+Shift+P", description: "Print Preview" },
   { keys: "Esc", description: "Exit Zen Mode" },
 ];
 

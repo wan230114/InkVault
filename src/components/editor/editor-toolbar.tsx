@@ -44,6 +44,9 @@ import {
   Wand2Icon,
   Table2Icon,
   ClockIcon,
+  MoreHorizontalIcon,
+  PrinterIcon,
+  AlignCenterIcon,
 } from "lucide-react";
 import EmojiPicker from "@/components/editor/emoji-picker";
 import { Button } from "@/components/ui/button";
@@ -53,6 +56,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  DropdownMenuLabel,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuShortcut,
+} from "@/components/ui/dropdown-menu";
 
 interface EditorToolbarProps {
   onInsertAtCursor: (text: string) => void;
@@ -74,6 +89,8 @@ interface EditorToolbarProps {
   onOpenTableWizard?: () => void;
   onOpenTableEdit?: () => void;
   onToggleHistory?: () => void;
+  onToggleTypewriterMode?: () => void;
+  onPrintPreview?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -92,7 +109,7 @@ function ToolbarButton({ icon, label, shortcut, onClick, active }: ToolbarButton
           variant="ghost"
           size="icon"
           className={cn(
-            "h-8 w-8 toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
+            "h-7 w-7 toolbar-btn hover:bg-accent/80 hover:scale-105 active:scale-95 transition-all duration-150",
             active && "bg-accent text-accent-foreground"
           )}
           onClick={onClick}
@@ -132,6 +149,8 @@ export default function EditorToolbar({
   onOpenTableWizard,
   onOpenTableEdit,
   onToggleHistory,
+  onToggleTypewriterMode,
+  onPrintPreview,
 }: EditorToolbarProps) {
   const {
     selectedFileId,
@@ -152,6 +171,7 @@ export default function EditorToolbar({
     wordWrap,
     minimapVisible,
     aiAssistantOpen,
+    typewriterMode,
   } = useEditorStore();
 
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -298,20 +318,20 @@ export default function EditorToolbar({
   const showTocToggle = viewMode === "preview" || viewMode === "split";
 
   return (
-    <div className="flex items-center gap-1.5 px-3 py-1.5 border-b bg-background/80 backdrop-blur-sm shadow-sm">
+    <div className="flex items-center gap-1 px-2 py-1 border-b border-border/60 bg-background/90 backdrop-blur-sm">
       {/* Sidebar toggle */}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
+            className="h-7 w-7 hover:bg-accent/80 hover:scale-105 active:scale-95 transition-all duration-150"
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             {sidebarOpen ? (
-              <PanelLeftCloseIcon className="h-4 w-4" />
+              <PanelLeftCloseIcon className="h-3.5 w-3.5" />
             ) : (
-              <PanelLeftIcon className="h-4 w-4" />
+              <PanelLeftIcon className="h-3.5 w-3.5" />
             )}
           </Button>
         </TooltipTrigger>
@@ -320,12 +340,12 @@ export default function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
+      <Separator orientation="vertical" className="h-4 mx-1" />
 
       {/* File name */}
-      <div className="flex items-center gap-2 min-w-0 flex-shrink-0">
-        <FileTextIcon className="h-4 w-4 text-emerald-500 shrink-0" />
-        <span className="text-sm font-medium truncate max-w-48">
+      <div className="flex items-center gap-1.5 min-w-0 flex-shrink-0">
+        <FileTextIcon className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+        <span className="text-[13px] font-medium truncate max-w-40">
           {selectedFile ? selectedFile.name : "No file selected"}
         </span>
         {isDirty && (
@@ -333,148 +353,50 @@ export default function EditorToolbar({
         )}
       </div>
 
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
+      <Separator orientation="vertical" className="h-4 mx-1" />
 
       {/* Save */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={handleSave}
-            disabled={!isDirty || !selectedFileId}
-          >
-            <SaveIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          <span>Save</span>
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Ctrl+S
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+      <ToolbarButton
+        icon={<SaveIcon className="h-3.5 w-3.5" />}
+        label="Save"
+        shortcut="Ctrl+S"
+        onClick={handleSave}
+      />
 
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
+      <Separator orientation="vertical" className="h-4 mx-0.5" />
 
       {/* Group 1: Text formatting */}
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-0.5">
         {textFormattingButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
         <EmojiPicker onInsertEmoji={onInsertEmoji} />
       </div>
 
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
+      <Separator orientation="vertical" className="h-4 mx-0.5" />
 
       {/* Group 2: Headings */}
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-0.5">
         {headingButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
       </div>
 
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
+      <Separator orientation="vertical" className="h-4 mx-0.5" />
 
       {/* Group 3: Insert */}
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-0.5">
         {insertButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
       </div>
 
-      {/* Spacer to push right-side buttons */}
-      <div className="flex-1" />
+      <div className="flex-1 min-w-2" />
 
-      {/* Import */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={handleImport}
-            disabled={importing}
-          >
-            <UploadIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Import .md File
-        </TooltipContent>
-      </Tooltip>
-
-      {/* Export */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={onExport}
-            disabled={!selectedFileId}
-          >
-            <DownloadIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Export as .md
-        </TooltipContent>
-      </Tooltip>
-
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
-
-      {/* Sync scroll toggle */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
-              syncScroll && "bg-accent text-accent-foreground"
-            )}
-            onClick={() => setSyncScroll(!syncScroll)}
-          >
-            {syncScroll ? (
-              <Link2Icon className="h-4 w-4" />
-            ) : (
-              <UnlinkIcon className="h-4 w-4 text-muted-foreground" />
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          {syncScroll ? "Scroll Sync: On" : "Scroll Sync: Off"}
-        </TooltipContent>
-      </Tooltip>
-
-      {/* TOC toggle - only visible in split/preview */}
-      {showTocToggle && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(
-                "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
-                tocVisible && "bg-accent text-accent-foreground"
-              )}
-              onClick={() => setTocVisible(!tocVisible)}
-            >
-              <TocIcon className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
-            Table of Contents
-          </TooltipContent>
-        </Tooltip>
-      )}
-
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
+      <Separator orientation="vertical" className="h-4 mx-0.5" />
 
       {/* View mode toggle */}
-      <div className="flex items-center gap-0.5 bg-muted rounded-md p-0.5">
+      <div className="flex items-center gap-0.5 bg-muted/70 rounded-md p-0.5">
         {([
           { mode: "editor" as ViewMode, icon: <FileTextIcon className="h-3.5 w-3.5" />, label: "Editor" },
           { mode: "split" as ViewMode, icon: <Columns2Icon className="h-3.5 w-3.5" />, label: "Split" },
@@ -501,278 +423,174 @@ export default function EditorToolbar({
         ))}
       </div>
 
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
+      <Separator orientation="vertical" className="h-4 mx-0.5" />
 
-      {/* Word wrap toggle */}
-      <Tooltip>
-        <TooltipTrigger asChild>
+      {/* More Tools Dropdown */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className={cn(
-              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
-              wordWrap && "bg-accent text-accent-foreground"
+            className="h-7 w-7 text-muted-foreground hover:bg-accent hover:text-foreground transition-all duration-150"
+          >
+            <MoreHorizontalIcon className="h-3.5 w-3.5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuLabel>Tools</DropdownMenuLabel>
+
+          {/* Import */}
+          <DropdownMenuItem onClick={handleImport} disabled={importing}>
+            <UploadIcon className="mr-2 h-4 w-4" />
+            Import .md File
+          </DropdownMenuItem>
+
+          {/* Export */}
+          <DropdownMenuItem onClick={onExport} disabled={!selectedFileId}>
+            <DownloadIcon className="mr-2 h-4 w-4" />
+            Export
+            <DropdownMenuShortcut>Ctrl+Shift+E</DropdownMenuShortcut>
+          </DropdownMenuItem>
+
+          <DropdownMenuSeparator />
+
+          {/* Sync scroll */}
+          <DropdownMenuItem onClick={() => setSyncScroll(!syncScroll)}>
+            {syncScroll ? (
+              <Link2Icon className="mr-2 h-4 w-4" />
+            ) : (
+              <UnlinkIcon className="mr-2 h-4 w-4 text-muted-foreground" />
             )}
-            onClick={onToggleWordWrap}
-          >
-            <WrapTextIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          {wordWrap ? "Word Wrap: On" : "Word Wrap: Off"}
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Alt+Z
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+            {syncScroll ? "Sync Scroll: On" : "Sync Scroll: Off"}
+          </DropdownMenuItem>
 
-      {/* Minimap toggle */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
-              minimapVisible && "bg-accent text-accent-foreground"
-            )}
-            onClick={onToggleMinimap}
-          >
-            <MapIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          {minimapVisible ? "Hide Minimap" : "Show Minimap"}
-        </TooltipContent>
-      </Tooltip>
+          {/* TOC toggle */}
+          {showTocToggle && (
+            <DropdownMenuItem onClick={() => setTocVisible(!tocVisible)}>
+              <TocIcon className="mr-2 h-4 w-4" />
+              {tocVisible ? "Hide TOC" : "Show TOC"}
+            </DropdownMenuItem>
+          )}
 
-      {/* Find & Replace */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={onToggleFindReplace}
-          >
-            <SearchIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Find &amp; Replace
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Ctrl+F
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+          {/* Word wrap */}
+          <DropdownMenuItem onClick={onToggleWordWrap}>
+            <WrapTextIcon className="mr-2 h-4 w-4" />
+            {wordWrap ? "Word Wrap: On" : "Word Wrap: Off"}
+            <DropdownMenuShortcut>Alt+Z</DropdownMenuShortcut>
+          </DropdownMenuItem>
 
-      {/* Search in files */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={onOpenSearch}
-          >
-            <FileSearchIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Search in Files
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Ctrl+Shift+F
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+          {/* Minimap */}
+          <DropdownMenuItem onClick={onToggleMinimap}>
+            <MapIcon className="mr-2 h-4 w-4" />
+            {minimapVisible ? "Hide Minimap" : "Show Minimap"}
+          </DropdownMenuItem>
 
-      {/* Version History */}
-      {onVersionHistory && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-              onClick={onVersionHistory}
-            >
-              <HistoryIcon className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
-            Version History
-            <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-              Ctrl+Shift+H
-            </kbd>
-          </TooltipContent>
-        </Tooltip>
-      )}
+          <DropdownMenuSeparator />
 
-      {/* File History Panel */}
-      {onToggleHistory && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-              onClick={onToggleHistory}
-            >
-              <ClockIcon className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
-            File History
-          </TooltipContent>
-        </Tooltip>
-      )}
+          {/* Find & Replace */}
+          <DropdownMenuItem onClick={onToggleFindReplace}>
+            <SearchIcon className="mr-2 h-4 w-4" />
+            Find &amp; Replace
+            <DropdownMenuShortcut>Ctrl+F</DropdownMenuShortcut>
+          </DropdownMenuItem>
 
-      {/* Generate TOC */}
-      {onGenerateTOC && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground toolbar-btn hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-              onClick={onGenerateTOC}
-            >
-              <ListTreeIcon className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
-            Generate Table of Contents
-            <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-              Ctrl+Shift+T
-            </kbd>
-          </TooltipContent>
-        </Tooltip>
-      )}
+          {/* Search in files */}
+          <DropdownMenuItem onClick={onOpenSearch}>
+            <FileSearchIcon className="mr-2 h-4 w-4" />
+            Search in Files
+            <DropdownMenuShortcut>Ctrl+Shift+F</DropdownMenuShortcut>
+          </DropdownMenuItem>
 
-      {/* Snippets */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={onOpenSnippets}
-          >
-            <SparklesIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Snippets
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Ctrl+Shift+S
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+          {/* Version History */}
+          {onVersionHistory && (
+            <DropdownMenuItem onClick={onVersionHistory}>
+              <HistoryIcon className="mr-2 h-4 w-4" />
+              Version History
+              <DropdownMenuShortcut>Ctrl+Shift+H</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
 
-      {/* AI Assistant */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
-              aiAssistantOpen ? "bg-violet-500/10 text-violet-500" : "text-muted-foreground"
-            )}
-            onClick={onOpenAIAssistant}
-          >
-            <Wand2Icon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          AI Assistant
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Ctrl+Shift+A
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+          {/* File History */}
+          {onToggleHistory && (
+            <DropdownMenuItem onClick={onToggleHistory}>
+              <ClockIcon className="mr-2 h-4 w-4" />
+              File History
+            </DropdownMenuItem>
+          )}
 
-      {/* Zen Mode */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "h-8 w-8 hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm",
-              zenMode ? "bg-emerald-500/10 text-emerald-500" : "text-muted-foreground"
-            )}
-            onClick={onToggleZenMode}
-          >
-            <Maximize2Icon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          {zenMode ? "Exit Zen Mode" : "Zen Mode"}
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Ctrl+Shift+Z
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+          {/* Generate TOC */}
+          {onGenerateTOC && (
+            <DropdownMenuItem onClick={onGenerateTOC}>
+              <ListTreeIcon className="mr-2 h-4 w-4" />
+              Generate TOC
+              <DropdownMenuShortcut>Ctrl+Shift+T</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
 
-      {/* Command Palette */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={onOpenCommandPalette}
-          >
-            <CommandIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Command Palette
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Ctrl+K
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+          <DropdownMenuSeparator />
 
-      {/* Stats */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={onOpenStats}
-          >
-            <BarChart3Icon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Writing Statistics
-        </TooltipContent>
-      </Tooltip>
+          {/* Snippets */}
+          <DropdownMenuItem onClick={onOpenSnippets}>
+            <SparklesIcon className="mr-2 h-4 w-4" />
+            Snippets
+            <DropdownMenuShortcut>Ctrl+Shift+S</DropdownMenuShortcut>
+          </DropdownMenuItem>
 
-      <Separator orientation="vertical" className="h-5 mx-1.5" />
+          {/* AI Assistant */}
+          <DropdownMenuItem onClick={onOpenAIAssistant}>
+            <Wand2Icon className={cn("mr-2 h-4 w-4", aiAssistantOpen && "text-violet-500")} />
+            AI Assistant
+            <DropdownMenuShortcut>Ctrl+Shift+A</DropdownMenuShortcut>
+          </DropdownMenuItem>
 
-      {/* Shortcuts help */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-150 hover:shadow-sm"
-            onClick={onOpenShortcuts}
-          >
-            <HelpCircleIcon className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Keyboard Shortcuts
-          <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
-            Ctrl+/
-          </kbd>
-        </TooltipContent>
-      </Tooltip>
+          {/* Zen Mode */}
+          <DropdownMenuItem onClick={onToggleZenMode}>
+            <Maximize2Icon className={cn("mr-2 h-4 w-4", zenMode && "text-emerald-500")} />
+            {zenMode ? "Exit Zen Mode" : "Zen Mode"}
+            <DropdownMenuShortcut>Ctrl+Shift+Z</DropdownMenuShortcut>
+          </DropdownMenuItem>
+
+          {/* Typewriter Mode */}
+          {onToggleTypewriterMode && (
+            <DropdownMenuItem onClick={onToggleTypewriterMode}>
+              <AlignCenterIcon className={cn("mr-2 h-4 w-4", typewriterMode && "text-emerald-500")} />
+              {typewriterMode ? "Exit Typewriter Mode" : "Typewriter Mode"}
+              <DropdownMenuShortcut>Ctrl+Shift+M</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
+
+          {/* Print Preview */}
+          {onPrintPreview && (
+            <DropdownMenuItem onClick={onPrintPreview}>
+              <PrinterIcon className="mr-2 h-4 w-4" />
+              Print Preview
+              <DropdownMenuShortcut>Ctrl+Shift+P</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
+
+          <DropdownMenuSeparator />
+
+          {/* Command Palette */}
+          <DropdownMenuItem onClick={onOpenCommandPalette}>
+            <CommandIcon className="mr-2 h-4 w-4" />
+            Command Palette
+            <DropdownMenuShortcut>Ctrl+K</DropdownMenuShortcut>
+          </DropdownMenuItem>
+
+          {/* Stats */}
+          <DropdownMenuItem onClick={onOpenStats}>
+            <BarChart3Icon className="mr-2 h-4 w-4" />
+            Writing Statistics
+          </DropdownMenuItem>
+
+          {/* Shortcuts help */}
+          <DropdownMenuItem onClick={onOpenShortcuts}>
+            <HelpCircleIcon className="mr-2 h-4 w-4" />
+            Keyboard Shortcuts
+            <DropdownMenuShortcut>Ctrl+/</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {/* Hidden file input for import */}
       <input

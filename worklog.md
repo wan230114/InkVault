@@ -1329,3 +1329,113 @@ QA Results:
 - **VLM Rating**: 8/10 (editor), 7/10 (welcome - hover only visible on interaction)
 - **All Features**: 40+ features including file tree CRUD, tab management (drag-reorder), markdown editing, word wrap, minimap, floating toolbar, emoji picker, custom themes (3), mermaid, image paste/drop, command palette, find & replace, full-text search, AI assistant, table wizard, file history (undo/redo), drag & drop import, preview context menu, writing stats, snippets, zen mode, lightbox, notification center, version history, export, writing goals, TOC, breadcrumb, mobile sidebar, scroll sync, code copy, heading anchors, file tags, star/favorites
 - **Suggested Next**: Collaborative editing, git integration, i18n, plugin system, keyboard macros, PDF export, presentation mode
+
+---
+Task ID: 8-a
+Agent: full-stack-developer subagent
+Task: Visual polish fixes (12 items) + 2 new features (Typewriter Mode, Print Preview)
+
+Work Log:
+
+### Part 1: Visual Polish Fixes (12 items)
+
+1. **Welcome Screen** (welcome-screen.tsx):
+   - Increased action cards gap from `gap-3` to `gap-4`
+   - Added `hover:-translate-y-0.5 active:scale-[0.97]` to Shortcuts card
+   - Changed getting started steps padding from `py-2` to `py-2.5`
+   - Changed recent files hover from `hover:bg-accent/50` to `hover:bg-accent/80`
+
+2. **Toolbar Overflow** (editor-toolbar.tsx):
+   - Moved 20+ right-side buttons into a "More Tools" dropdown using shadcn DropdownMenu
+   - Kept visible: sidebar toggle, file name, save, formatting group, headings group, insert group, view mode toggle
+   - More Tools dropdown includes: Import, Export, Sync Scroll, TOC Toggle, Word Wrap, Minimap, Find & Replace, Search in Files, Version History, File History, Generate TOC, Snippets, AI Assistant, Zen Mode, Typewriter Mode, Print Preview, Command Palette, Writing Statistics, Keyboard Shortcuts
+   - Dropdown uses `MoreHorizontalIcon` from lucide-react
+
+3. **Editor Preview Split Separation** (page.tsx):
+   - Changed split border from `border-r-2 dark:border-r-foreground/10` to `border-r-2 border-border/40 dark:border-foreground/8`
+
+4. **File Tree Selection Enhancement** (file-tree.tsx):
+   - Changed selected background from `bg-emerald-500/15` to `bg-emerald-500/20`
+   - Changed left border from `border-l-2` to `border-l-[3px]`
+   - Changed unselected hover from `hover:bg-accent/50` to `hover:bg-accent/60`
+
+5. **Status Bar Improvements** (status-bar.tsx):
+   - Changed separator from `text-border/50 mx-0.5` to `text-border/30 mx-1`
+   - Changed cursor position from colon `Ln {line}:{col}` to comma `Ln {line},{col}`
+
+6. **Tab Bar Polish** (tab-bar.tsx):
+   - Verified active tab already has `font-medium text-foreground`
+   - Verified active tab already has `border-b-[3px]` via after pseudo-element
+   - Verified inactive tabs have `text-muted-foreground hover:text-foreground/80`
+
+7. **Breadcrumb Enhancement** (page.tsx):
+   - Added `hover:bg-muted/50 rounded px-1.5 py-0.5` to Root button
+   - Added `hover:bg-muted/50 rounded px-1.5 py-0.5` to folder segment buttons
+
+8. **Sidebar Header** (file-tree.tsx):
+   - Changed from `text-xs` to `text-[11px]` with `letter-spacing: 0.08em`
+
+9. **Footer Enhancement** (page.tsx):
+   - Verified `mt-auto` was already present
+   - Changed border from `border-border/30` to `border-border/40`
+   - Changed "CollabMD" from `font-medium` to `font-semibold text-foreground/80`
+
+10. **Preview Panel Improvements** (markdown-preview.tsx + globals.css):
+    - Increased padding from `p-6 md:p-8 lg:p-10` to `p-8 md:p-10 lg:p-12`
+    - Added `border-left: 4px solid oklch(0.55 0.15 155 / 30%)` to code blocks in preview
+
+11. **Global CSS Polish** (globals.css):
+    - Added print preview styles (`.print-preview-container`, `.print-preview-page`)
+    - Added sidebar toggle icon rotation transition
+    - Improved blockquote border-radius from `0 0.25rem 0.25rem 0` to `0 0.5rem 0.5rem 0`
+    - Improved blockquote padding from `0.5rem 1rem` to `0.75rem 1.25rem`
+
+12. **Dark Mode Consistency**:
+    - All changes verified to use appropriate `dark:` variants
+    - File tree uses `bg-sidebar` CSS variable
+
+### Part 2: New Feature - Typewriter/Focus Mode
+
+- Added `typewriterMode: boolean` and `setTypewriterMode` to editor-store.ts
+- Created `src/components/editor/typewriter-mode.tsx`:
+  - Wraps around the markdown editor textarea
+  - Uses paragraph detection based on empty lines as delimiters
+  - Dims all paragraphs except the current one with `bg-background/70` overlay
+  - Adds emerald left accent border to active paragraph
+  - Smooth 300ms transitions between dimmed and active states
+  - Uses `cursorPosition` from store for paragraph detection
+- Wired in page.tsx for both editor-only and split view modes
+- Added `AlignCenterIcon` toggle button in toolbar's More Tools dropdown
+- Added keyboard shortcut: `Ctrl+Shift+M`
+- Added to command palette as "Toggle Typewriter Mode"
+- Added to shortcuts dialog
+
+### Part 3: New Feature - Print Preview
+
+- Created `src/components/editor/print-preview-dialog.tsx`:
+  - Full shadcn Dialog with `max-w-4xl h-[90vh]`
+  - Toolbar with Print button, page size selector (A4/Letter), margin selector (Narrow/Normal/Wide)
+  - Document stats display (lines, chars, words)
+  - Paper-like preview with white background and shadow
+  - Uses same ReactMarkdown rendering as live preview
+  - Print-specific styling for code blocks (emerald left accent)
+  - Print button calls `window.print()`
+- Added `PrinterIcon` button in toolbar's More Tools dropdown
+- Added keyboard shortcut: `Ctrl+Shift+P`
+- Added to command palette as "Print Preview"
+- Added to shortcuts dialog
+- Added print preview CSS classes to globals.css
+
+### Additional Updates:
+- Updated editor-toolbar.tsx with `typewriterMode` and `onPrintPreview` props
+- Updated command-palette.tsx with Typewriter Mode and Print Preview entries
+- Updated shortcuts-dialog.tsx with 2 new shortcuts
+- Updated page.tsx with imports, state, handlers, keyboard shortcuts, and dialog wiring
+
+Stage Summary:
+- 12 visual polish items fixed per VLM analysis
+- 2 new features implemented: Typewriter/Focus Mode, Print Preview
+- 2 new components created: typewriter-mode.tsx, print-preview-dialog.tsx
+- 8 existing components updated: editor-store.ts, editor-toolbar.tsx, status-bar.tsx, file-tree.tsx, markdown-preview.tsx, page.tsx, command-palette.tsx, shortcuts-dialog.tsx
+- 2 new keyboard shortcuts: Ctrl+Shift+M (typewriter), Ctrl+Shift+P (print preview)
+- Lint passes clean, no errors

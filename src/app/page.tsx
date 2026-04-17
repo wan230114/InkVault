@@ -39,6 +39,8 @@ import FileTagsDialog from "@/components/editor/file-tags-dialog";
 import TableWizard from "@/components/editor/table-wizard";
 import HistoryPanel from "@/components/editor/history-panel";
 import PreviewContextMenu from "@/components/editor/preview-context-menu";
+import TypewriterMode from "@/components/editor/typewriter-mode";
+import PrintPreviewDialog from "@/components/editor/print-preview-dialog";
 import { applyThemeToCSS } from "@/components/editor/theme-selector";
 import { generateTOC } from "@/lib/generate-toc";
 import { Button } from "@/components/ui/button";
@@ -129,7 +131,7 @@ function Breadcrumb() {
     >
       {/* Root segment */}
       <button
-        className="flex items-center gap-0.5 text-muted-foreground hover:text-foreground transition-colors shrink-0 min-w-0"
+        className="flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded px-1.5 py-0.5 transition-colors shrink-0 min-w-0"
         onClick={() => {
           selectFile(null);
           setSidebarOpen(true);
@@ -149,7 +151,7 @@ function Breadcrumb() {
               </span>
             ) : (
               <button
-                className="text-muted-foreground hover:text-foreground transition-colors truncate min-w-0"
+                className="text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded px-1.5 py-0.5 transition-colors truncate min-w-0"
                 onClick={() => setSidebarOpen(true)}
               >
                 {item.name}
@@ -332,6 +334,9 @@ export default function HomePage() {
 
   // History panel state
   const [historyPanelOpen, setHistoryPanelOpen] = useState(false);
+
+  // Print preview state
+  const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
 
   // Drag & drop state
   const [isDragging, setIsDragging] = useState(false);
@@ -685,6 +690,17 @@ export default function HomePage() {
     setHistoryPanelOpen((prev) => !prev);
   }, []);
 
+  // Typewriter mode toggle
+  const handleToggleTypewriterMode = useCallback(() => {
+    const store = useEditorStore.getState();
+    store.setTypewriterMode(!store.typewriterMode);
+  }, []);
+
+  // Print preview toggle
+  const handlePrintPreview = useCallback(() => {
+    setPrintPreviewOpen(true);
+  }, []);
+
   // Drag & drop handlers for .md file import
   const handleDragEnter = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -896,6 +912,18 @@ export default function HomePage() {
         e.preventDefault();
         useEditorStore.getState().setWordWrap(!useEditorStore.getState().wordWrap);
       }
+      // Ctrl+Shift+M: Toggle typewriter mode
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "M") {
+        e.preventDefault();
+        handleToggleTypewriterMode();
+        return;
+      }
+      // Ctrl+Shift+P: Print preview
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "P") {
+        e.preventDefault();
+        setPrintPreviewOpen(true);
+        return;
+      }
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -1063,6 +1091,8 @@ export default function HomePage() {
                     onOpenTableWizard={() => handleTableWizardOpen(false)}
                     onOpenTableEdit={() => handleTableWizardOpen(true)}
                     onToggleHistory={handleToggleHistoryPanel}
+                    onToggleTypewriterMode={handleToggleTypewriterMode}
+                    onPrintPreview={handlePrintPreview}
                   />
                 )}
 
@@ -1083,7 +1113,9 @@ export default function HomePage() {
                 <div className="flex-1 overflow-hidden flex" key={editorFadeKey}>
                   {viewMode === "editor" && (
                     <div className="h-full flex-1 flex editor-textarea animate-editor-fade">
-                      <MarkdownEditor onInsertLink={handleInsertLink} />
+                      <TypewriterMode>
+                        <MarkdownEditor onInsertLink={handleInsertLink} />
+                      </TypewriterMode>
                       {minimapVisible && viewMode === "editor" && <Minimap />}
                     </div>
                   )}
@@ -1101,8 +1133,10 @@ export default function HomePage() {
                   {viewMode === "split" && (
                     <ResizablePanelGroup direction="horizontal">
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full border-r-2 dark:border-r-foreground/10 editor-textarea animate-editor-fade flex">
-                          <MarkdownEditor onInsertLink={handleInsertLink} />
+                        <div className="h-full border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-editor-fade flex">
+                          <TypewriterMode>
+                            <MarkdownEditor onInsertLink={handleInsertLink} />
+                          </TypewriterMode>
                           {minimapVisible && <Minimap />}
                         </div>
                       </ResizablePanel>
@@ -1149,6 +1183,12 @@ export default function HomePage() {
         onInsertAtCursor={insertAtCursor}
         onRequestImageUpload={handleRequestImageUpload}
         onExit={exitZenMode}
+      />
+
+      {/* Print Preview Dialog */}
+      <PrintPreviewDialog
+        open={printPreviewOpen}
+        onOpenChange={setPrintPreviewOpen}
       />
 
       {/* Hidden file input for image upload */}
@@ -1266,9 +1306,9 @@ export default function HomePage() {
 
       {/* Footer - hidden in zen mode */}
       {!zenMode && (
-        <footer className="mt-auto px-6 py-2.5 border-t border-border/30 bg-muted/20 dark:text-muted-foreground/70 shrink-0">
+        <footer className="mt-auto px-6 py-2.5 border-t border-border/40 bg-muted/20 dark:text-muted-foreground/70 shrink-0">
           <div className="flex items-center justify-center gap-2 text-[11px]">
-            <span className="font-medium text-foreground/80">CollabMD</span>
+            <span className="font-semibold text-foreground/80">CollabMD</span>
             <span className="text-border">&bull;</span>
             <span className="text-muted-foreground/60">Online Markdown Editor with Smart Attachment Management</span>
           </div>

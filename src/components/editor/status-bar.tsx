@@ -37,7 +37,7 @@ function StatusBarItem({ children, title, onClick }: { children: React.ReactNode
 }
 
 function StatusBarSeparator() {
-  return <span className="text-border/50 mx-0.5">|</span>;
+  return <span className="text-border/30 mx-1">|</span>;
 }
 
 export default function StatusBar({
@@ -107,7 +107,7 @@ export default function StatusBar({
       <div className="flex items-center gap-3">
         {/* Cursor position */}
         <StatusBarItem title={`Line ${cursorPosition.line}, Column ${cursorPosition.col}`}>
-          Ln <span className="font-medium">{cursorPosition.line}</span>:<span className="font-medium">{cursorPosition.col}</span>
+          Ln <span className="font-medium">{cursorPosition.line}</span>,<span className="font-medium">{cursorPosition.col}</span>
         </StatusBarItem>
         <StatusBarSeparator />
         {isDirty ? (

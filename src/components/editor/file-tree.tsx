@@ -226,8 +226,8 @@ function FileItem({
           className={cn(
             "flex items-center gap-1 px-3 py-1.5 my-px cursor-pointer rounded-sm text-sm group transition-all duration-150",
             isSelected
-              ? "bg-emerald-500/15 text-foreground border-l-2 border-emerald-500 shadow-[inset_0_0_0_1px_theme(colors.emerald.500/20)] transition-all duration-150"
-              : "hover:bg-accent/50 hover:scale-[1.01] border-l-2 border-transparent hover:border-emerald-500/30 transition-all duration-150"
+              ? "bg-emerald-500/10 text-foreground border-l-[3px] border-emerald-500 shadow-[inset_0_0_0_1px_theme(colors.emerald.500/15)] transition-all duration-150"
+              : "hover:bg-accent/50 hover:scale-[1.005] border-l-[3px] border-transparent hover:border-emerald-500/20 transition-all duration-150"
           )}
           style={{ paddingLeft: `${depth * 12 + 20}px` }}
           onClick={() => selectFile(file.id)}
@@ -387,7 +387,7 @@ export default function FileTree({
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="p-3 border-b flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/60">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60" style={{ letterSpacing: "0.08em" }}>
           Explorer
         </h2>
         <div className="flex gap-0.5">

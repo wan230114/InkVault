@@ -101,10 +101,10 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.2 }}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"
         >
           <Card
-            className="cursor-pointer hover:bg-emerald-50 hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] group border border-border/50 hover:-translate-y-0.5"
+            className="cursor-pointer hover:bg-emerald-50 dark:hover:bg-emerald-500/10 hover:border-emerald-400/60 hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] group border border-border/50 hover:-translate-y-0.5"
             onClick={onNewFile}
           >
             <CardContent className="p-4 flex flex-col items-center text-center gap-2">
@@ -120,7 +120,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
           </Card>
 
           <Card
-            className="cursor-pointer hover:bg-amber-50 hover:border-amber-400 hover:shadow-lg hover:shadow-amber-500/10 transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] group border border-border/50 hover:-translate-y-0.5"
+            className="cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-500/10 hover:border-amber-400/60 hover:shadow-lg hover:shadow-amber-500/10 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] group border border-border/50 hover:-translate-y-0.5"
             onClick={onNewFolder}
           >
             <CardContent className="p-4 flex flex-col items-center text-center gap-2">
@@ -137,7 +137,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Card className="cursor-default group border border-border/50 hover:border-sky-500/40 hover:shadow-md hover:shadow-sky-500/5 transition-all duration-200">
+              <Card className="cursor-default group border border-border/50 hover:border-sky-500/40 hover:shadow-md hover:shadow-sky-500/5 hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200">
                 <CardContent className="p-4 flex flex-col items-center text-center gap-2">
                   <div className="h-10 w-10 rounded-lg bg-sky-500/10 flex items-center justify-center group-hover:bg-sky-500/20 group-hover:scale-110 transition-all duration-200">
                     <KeyboardIcon className="h-5 w-5 text-sky-500" />
@@ -192,7 +192,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
             ].map((step, i) => (
               <div
                 key={i}
-                className="flex items-center gap-2.5 text-xs text-muted-foreground px-2 py-2 rounded-md hover:bg-muted/50 transition-colors"
+                className="flex items-center gap-2.5 text-xs text-muted-foreground px-2 py-2.5 rounded-md hover:bg-muted/50 transition-colors"
               >
                 <span className="flex items-center justify-center h-5 w-5 rounded bg-emerald-500/10 shrink-0">
                   {step.icon}
@@ -218,7 +218,7 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
                 <button
                   key={file.id}
                   onClick={() => selectFile(file.id)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-md hover:bg-accent/50 transition-colors text-left group"
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-md hover:bg-accent/80 transition-colors text-left group"
                 >
                   <FileTextIcon className="h-4 w-4 text-emerald-500 shrink-0" />
                   <span className="text-sm font-medium truncate flex-1 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
