@@ -21,6 +21,7 @@ import {
   FileIcon,
   StarIcon,
   TagIcon,
+  XIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hashTagColor } from "@/components/editor/file-tags-dialog";
@@ -328,12 +329,32 @@ export default function FileTree({
   onMove: (id: string, type: "file" | "folder") => void;
   onManageTags?: (id: string) => void;
 }) {
-  const { folders, files, fetchTree, starredFiles } = useEditorStore();
+  const { folders, files, fetchTree, starredFiles, fileTags } = useEditorStore();
   const [search, setSearch] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [createType, setCreateType] = useState<"file" | "folder">("file");
   const [createValue, setCreateValue] = useState("");
   const createRef = useRef<HTMLInputElement>(null);
+  const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
+
+  // Get all unique tags
+  const allTags = useMemo(() => {
+    const tagSet = new Set<string>();
+    Object.values(fileTags).forEach((tags) => {
+      tags.forEach((t) => tagSet.add(t));
+    });
+    return Array.from(tagSet).sort();
+  }, [fileTags]);
+
+  // Filter files by active tag
+  const tagFilteredFileIds = useMemo(() => {
+    if (!activeTagFilter) return null;
+    const ids = new Set<string>();
+    Object.entries(fileTags).forEach(([fileId, tags]) => {
+      if (tags.includes(activeTagFilter)) ids.add(fileId);
+    });
+    return ids;
+  }, [fileTags, activeTagFilter]);
 
   useEffect(() => {
     fetchTree();
@@ -356,13 +377,22 @@ export default function FileTree({
       .sort((a, b) => (a!.name.localeCompare(b!.name)));
   }, [starredFiles, files]);
 
-  // Simple filter
+  // Simple filter (also applies tag filter)
   const filterItems = (items: typeof folders | typeof files) => {
-    if (!search.trim()) return items;
-    const lower = search.toLowerCase();
-    return (items as any[]).filter((item: any) =>
-      item.name.toLowerCase().includes(lower)
-    );
+    let filtered = items;
+    if (search.trim()) {
+      const lower = search.toLowerCase();
+      filtered = (items as any[]).filter((item: any) =>
+        item.name.toLowerCase().includes(lower)
+      );
+    }
+    // Apply tag filter for files only
+    if (tagFilteredFileIds) {
+      filtered = (filtered as any[]).filter((item: any) =>
+        !item.folderId && !item.children ? tagFilteredFileIds.has(item.id) : true
+      );
+    }
+    return filtered;
   };
 
   const handleCreateSubmit = useCallback(() => {
@@ -446,6 +476,64 @@ export default function FileTree({
             }}
             className="h-7 text-sm"
           />
+        </div>
+      )}
+
+      {/* Tag filter bar */}
+      {allTags.length > 0 && !search && (
+        <div className="px-3 pb-2">
+          <div className="flex items-center gap-0.5 mb-1.5">
+            <TagIcon className="h-3 w-3 text-muted-foreground/60 shrink-0" />
+            <span className="text-[10px] text-muted-foreground/60 uppercase tracking-wider font-medium">Tags</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <button
+              className={cn(
+                "px-2 py-0.5 rounded-full text-[10px] font-medium border transition-all duration-150",
+                !activeTagFilter
+                  ? "bg-primary/10 text-primary border-primary/30"
+                  : "bg-muted/50 text-muted-foreground border-transparent hover:border-border/50 hover:bg-muted"
+              )}
+              onClick={() => setActiveTagFilter(null)}
+            >
+              All
+            </button>
+            {allTags.map((tag) => {
+              const color = hashTagColor(tag);
+              const isActive = activeTagFilter === tag;
+              const count = Object.values(fileTags).filter((t) => t.includes(tag)).length;
+              return (
+                <button
+                  key={tag}
+                  className={cn(
+                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border transition-all duration-150",
+                    isActive
+                      ? cn(color.bg, color.text, color.border, "shadow-sm")
+                      : cn(color.bg, color.text, "border-transparent opacity-70 hover:opacity-100 hover:shadow-sm")
+                  )}
+                  onClick={() => setActiveTagFilter(isActive ? null : tag)}
+                >
+                  <span className={cn("h-1.5 w-1.5 rounded-full", color.dot)} />
+                  {tag}
+                  <span className="opacity-50">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Tag filter active indicator */}
+      {activeTagFilter && (
+        <div className="mx-3 mb-1 flex items-center gap-1.5 px-2 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-md">
+          <TagIcon className="h-3 w-3 text-emerald-500" />
+          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Filtered by: {activeTagFilter}</span>
+          <button
+            className="ml-auto text-emerald-500 hover:text-emerald-600 transition-colors"
+            onClick={() => setActiveTagFilter(null)}
+          >
+            <XIcon className="h-3 w-3" />
+          </button>
         </div>
       )}
 

@@ -38,6 +38,7 @@ const shortcuts = [
   { keys: "Drag & Drop", description: "Import .md files from desktop" },
   { keys: "Ctrl+Shift+M", description: "Toggle Typewriter Mode" },
   { keys: "Ctrl+Shift+P", description: "Print Preview" },
+  { keys: "Ctrl+E", description: "Insert Emoji" },
   { keys: "Esc", description: "Exit Zen Mode" },
 ];
 

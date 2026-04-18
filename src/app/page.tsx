@@ -41,6 +41,7 @@ import HistoryPanel from "@/components/editor/history-panel";
 import PreviewContextMenu from "@/components/editor/preview-context-menu";
 import TypewriterMode from "@/components/editor/typewriter-mode";
 import PrintPreviewDialog from "@/components/editor/print-preview-dialog";
+import EmojiPicker from "@/components/editor/emoji-picker";
 import { applyThemeToCSS } from "@/components/editor/theme-selector";
 import { generateTOC } from "@/lib/generate-toc";
 import { Button } from "@/components/ui/button";
@@ -922,6 +923,14 @@ export default function HomePage() {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "P") {
         e.preventDefault();
         setPrintPreviewOpen(true);
+        return;
+      }
+      // Ctrl+E: Toggle emoji picker
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "e") {
+        e.preventDefault();
+        if (EmojiPicker && (EmojiPicker as any).__open) {
+          (EmojiPicker as any).__open();
+        }
         return;
       }
     };

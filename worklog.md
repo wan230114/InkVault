@@ -1563,3 +1563,93 @@ Stage Summary:
 - 3 existing files modified: markdown-editor.tsx, markdown-preview.tsx, page.tsx
 - No new features added; all changes are bug fixes only
 - 15-minute cron review task created (job ID: 103250)
+
+---
+Task ID: 9-a
+Agent: Main Agent
+Task: Enhance 4 existing components (Emoji Picker, AI Assistant, File Tags, Table Wizard) + styling polish
+
+Work Log:
+
+### Feature 1: Emoji Picker Enhancement (emoji-picker.tsx)
+- Expanded emoji database from ~80 to ~240 emojis across 7 categories
+- New categories: Animals & Nature, Food & Drink, Activities, Travel (previously had Smileys, Gestures, Hearts, Objects, Symbols)
+- Added keyword-based search across emoji names and keywords (e.g., "cat", "smile", "heart")
+- Category tabs now have icons (CatIcon, UtensilsIcon, PlaneIcon, etc.)
+- Added Ctrl+E keyboard shortcut for emoji picker toggle (wired in page.tsx)
+- Upgraded grid to 8 columns (was 6) showing ~40 emojis at once
+- Enhanced hover animations: scale(1.10) on hover, scale(0.95) on active
+- Added tooltip with Ctrl+E shortcut hint on toolbar button
+- Better empty state with search icon and contextual message
+- Wider popover (w-80 was w-72) with shadow-lg
+
+### Feature 2: AI Assistant Panel Enhancement (ai-assistant.tsx)
+- Expanded quick actions from 3 to 8: Improve Writing, Fix Grammar, Summarize, Generate Headings, Explain Code, Translate, Make Longer, Make Shorter
+- Each quick action has unique icon and description tooltip
+- Added "AI is thinking..." loading state with violet color scheme
+- Added clear history button (RotateCcwIcon) in header
+- Enhanced message styling with border and role indicators
+- User messages show action label badge (e.g., "Fix Grammar")
+- Assistant messages have improved Copy/Insert buttons
+- Added violet-themed focus ring on input textarea
+- Added helpful hint text at bottom: keyboard shortcut and send instructions
+- Panel header with violet icon badge
+
+### Feature 3: File Tags System Enhancement (file-tags-dialog.tsx + file-tree.tsx)
+- Expanded color palette from 8 to 8 refined colors: emerald, blue, amber, rose, violet, cyan, orange, pink (each with bg, text, dot, and border variants)
+- Tag pills now have border styling for better definition
+- Added "Existing Tags" section showing all tags across files with file count
+- Quick-add existing tags with one click
+- Enhanced tag removal button with hover background
+- Added Tag filter bar in file-tree sidebar showing all unique tags with counts
+- Tag filter pills are clickable to filter file tree by tag
+- Active tag filter shows emerald indicator bar with clear button
+- "All" button to reset tag filter
+- File tree respects tag filter (only shows files with selected tag)
+- Imported XIcon for tag filter clear button
+
+### Feature 4: Table Wizard Enhancement (table-wizard.tsx)
+- Added tab switcher between "Table Builder" and "Quick Templates"
+- 4 Quick Templates: Simple Table, Comparison Table, Pricing Table, Schedule/Timeline
+- Each template has icon, description, and click-to-apply functionality
+- Added column type support: Text (Aa), Checkbox (☑), Number (#)
+- Column type toggle button in header row (cycles through types)
+- Enhanced table editor with border styling, rounded corners
+- Column count limited to 2-10, row count limited to 2-20
+- Row count display now matches effective cell count
+- Better disabled states for add/remove buttons at limits
+- Improved markdown preview section with emerald dot indicator
+- Better dialog size (sm:max-w-2xl for more space)
+- Added ScrollArea for dialog content overflow
+
+### Integration Updates:
+- page.tsx: Added Ctrl+E keyboard shortcut for emoji picker toggle
+- page.tsx: Imported EmojiPicker for keyboard shortcut access
+- shortcuts-dialog.tsx: Added Ctrl+E (Insert Emoji) entry
+- file-tree.tsx: Added tag filter bar, filter state, XIcon import
+- file-tree.tsx: Enhanced filterItems to respect tag filter
+
+### Styling Polish:
+- All interactive elements have smooth transition-all duration-150
+- Consistent emerald focus-visible rings throughout
+- Dark mode support verified for all new components
+- Subtle shadow-sm on cards and active states
+- Hover scale effects (1.05/1.10) with active scale (0.95) for buttons
+- Consistent spacing (p-2.5, gap-1.5, text-[10px]/text-[11px] for labels)
+- Border-border/50 and border-border/40 for subtle borders
+- bg-muted/40 and bg-muted/50 for subtle backgrounds
+
+### Verification:
+- Lint passes clean (0 errors, 0 warnings)
+- Dev server compiles successfully, all API routes return 200
+
+Stage Summary:
+- 4 components enhanced: emoji-picker.tsx, ai-assistant.tsx, file-tags-dialog.tsx, table-wizard.tsx
+- 4 integration files updated: page.tsx, shortcuts-dialog.tsx, file-tree.tsx
+- New keyboard shortcut: Ctrl+E (emoji picker toggle)
+- Total emojis: ~240 (up from ~80), categories: 7 (up from 5)
+- AI quick actions: 8 (up from 3)
+- Tag colors: 8 refined colors with border variants
+- Table templates: 4 quick-start templates with column type support
+- Tag filtering: file tree now supports filtering by tag
+- All changes backward compatible, no breaking changes
