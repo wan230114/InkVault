@@ -1110,9 +1110,9 @@ export default function HomePage() {
                 />
 
                 {/* Editor + Preview + AI Assistant */}
-                <div className="flex-1 overflow-hidden flex" key={editorFadeKey}>
+                <div className="flex-1 min-h-0 overflow-hidden flex" key={editorFadeKey}>
                   {viewMode === "editor" && (
-                    <div className="h-full flex-1 flex editor-textarea animate-editor-fade">
+                    <div className="h-full min-h-0 flex-1 flex editor-textarea animate-editor-fade">
                       <TypewriterMode>
                         <MarkdownEditor onInsertLink={handleInsertLink} />
                       </TypewriterMode>
@@ -1122,7 +1122,7 @@ export default function HomePage() {
                   {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
                   {viewMode === "preview" && (
                     <div className="h-full flex-1 flex relative">
-                      <div className="flex-1 min-w-0 animate-editor-fade">
+                      <div className="flex-1 min-w-0 h-full overflow-hidden animate-editor-fade">
                         <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
                           <MarkdownPreview onImageClick={handleImageClick} />
                         </PreviewContextMenu>
@@ -1133,7 +1133,7 @@ export default function HomePage() {
                   {viewMode === "split" && (
                     <ResizablePanelGroup direction="horizontal">
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-editor-fade flex">
+                        <div className="h-full min-h-0 border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-editor-fade flex">
                           <TypewriterMode>
                             <MarkdownEditor onInsertLink={handleInsertLink} />
                           </TypewriterMode>

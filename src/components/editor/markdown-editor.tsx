@@ -4,6 +4,7 @@ import React, { useCallback, useRef, useEffect, useState } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
 import { Loader2Icon } from "lucide-react";
+import { isSyncing, setSyncing, requestSyncFrame } from "@/lib/scroll-sync";
 
 interface MarkdownEditorProps {
   onInsertLink: (link: string) => void;
@@ -24,21 +25,19 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const [activeLine, setActiveLine] = useState(1);
-  const isSyncingRef = useRef(false);
-
   // Sync scroll between editor and line numbers + preview
   const handleScroll = useCallback(() => {
     if (textareaRef.current && lineNumbersRef.current) {
       lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
     }
 
-    // Sync scroll to preview
-    if (!syncScroll || isSyncingRef.current) return;
-    isSyncingRef.current = true;
+    // Sync scroll to preview (using shared lock to prevent loops)
+    if (!syncScroll || isSyncing()) return;
+    setSyncing(true);
 
     const editor = textareaRef.current;
     if (!editor) {
-      isSyncingRef.current = false;
+      setSyncing(false);
       return;
     }
 
@@ -54,9 +53,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       previewEl.scrollTop = scrollPercent * previewMaxScroll;
     }
 
-    requestAnimationFrame(() => {
-      isSyncingRef.current = false;
-    });
+    requestSyncFrame(() => {});
   }, [syncScroll]);
 
   // Listen for external scroll sync requests
@@ -226,18 +223,18 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   }, []);
 
   return (
-    <div className="relative flex h-full overflow-hidden">
+    <div className="relative flex h-full min-h-0 overflow-hidden">
       {/* Line numbers */}
       <div
         ref={lineNumbersRef}
-        className="flex-shrink-0 w-14 bg-muted/50 border-r overflow-hidden text-right pr-3 pt-3 select-none"
+        className="flex-shrink-0 w-14 bg-muted/50 border-r overflow-hidden text-right pr-3 pt-3 select-none text-sm font-mono"
         style={{ fontVariantNumeric: "tabular-nums", lineHeight: "1.5rem" }}
       >
         {Array.from({ length: lineCount }, (_, i) => (
           <div
             key={i}
             className={cn(
-              "text-xs font-mono leading-6 transition-all duration-200",
+              "text-sm font-mono leading-6 transition-all duration-200",
               i + 1 === activeLine
                 ? "text-emerald-500 font-semibold active-line-number"
                 : "text-muted-foreground/60"
@@ -261,7 +258,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         onDrop={handleDrop}
         onKeyDown={handleKeyDown}
         className={cn(
-          "flex-1 resize-none bg-transparent p-3 pt-3 font-mono text-sm leading-6 focus:outline-none",
+          "flex-1 min-h-0 resize-none bg-transparent p-3 pt-3 font-mono text-sm leading-6 focus:outline-none border-none",
           "placeholder:text-muted-foreground/50",
           !selectedFileId && "text-muted-foreground",
           "focus:border-l-2 focus:border-l-emerald-500/60",

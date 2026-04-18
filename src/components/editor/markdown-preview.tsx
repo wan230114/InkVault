@@ -10,6 +10,7 @@ import { useTheme } from "next-themes";
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MermaidRenderer from "@/components/editor/mermaid-renderer";
+import { isSyncing, setSyncing, requestSyncFrame } from "@/lib/scroll-sync";
 
 // Parse headings to generate IDs
 function useHeadingIds(content: string) {
@@ -326,18 +327,17 @@ function MarkdownPreviewInner({
 export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) {
   const { activeContent, selectedFileId, syncScroll } = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
-  const isSyncingRef = useRef(false);
 
-  // Scroll sync: when the editor scrolls, sync the preview
+  // Scroll sync: when the editor scrolls, sync the preview (using shared lock to prevent loops)
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
-      if (!syncScroll || isSyncingRef.current) return;
-      isSyncingRef.current = true;
+      if (!syncScroll || isSyncing()) return;
+      setSyncing(true);
 
       const editor = document.querySelector(".editor-textarea textarea") as HTMLTextAreaElement | null;
       const preview = e.currentTarget;
       if (!editor || !preview) {
-        isSyncingRef.current = false;
+        setSyncing(false);
         return;
       }
 
@@ -352,9 +352,7 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
 
       editor.scrollTop = targetScroll;
 
-      requestAnimationFrame(() => {
-        isSyncingRef.current = false;
-      });
+      requestSyncFrame(() => {});
     },
     [syncScroll]
   );
@@ -364,12 +362,12 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
     const el = containerRef.current;
     if (el) {
       (el as any).__syncFromEditor = (scrollTop: number, scrollHeight: number, clientHeight: number) => {
-        if (!syncScroll || isSyncingRef.current) return;
-        isSyncingRef.current = true;
+        if (!syncScroll || isSyncing()) return;
+        setSyncing(true);
 
         const preview = el.querySelector(".markdown-preview") as HTMLDivElement | null;
         if (!preview) {
-          isSyncingRef.current = false;
+          setSyncing(false);
           return;
         }
 
@@ -377,9 +375,7 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
         const previewMaxScroll = preview.scrollHeight - preview.clientHeight;
         preview.scrollTop = scrollPercent * previewMaxScroll;
 
-        requestAnimationFrame(() => {
-          isSyncingRef.current = false;
-        });
+        requestSyncFrame(() => {});
       };
     }
   }, [syncScroll]);

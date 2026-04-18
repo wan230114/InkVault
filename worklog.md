@@ -1476,3 +1476,90 @@ Stage Summary:
 - **Components**: 22+ editor components + Zustand store + 9 API routes
 - **Mobile Improvements**: Toolbar now responsive with progressive hiding of non-essential button groups, view mode toggle shows text labels on sm+, sidebar toggle hidden on mobile
 - **Undo/Redo**: Toolbar buttons added alongside existing Ctrl+Z/Ctrl+Shift+Z keyboard shortcuts
+
+---
+Task ID: 8
+Agent: Main Agent
+Task: Fix 4 specific UI bugs in the CollabMD markdown editor
+
+Work Log:
+
+### Bug 1: Sync scroll broken in split view
+- **Root Cause**: `markdown-editor.tsx` and `markdown-preview.tsx` each had their own `isSyncingRef = useRef(false)`. Since they were separate ref instances, they couldn't coordinate to prevent infinite scroll loops — when one scrolled, it triggered the other, which triggered the first again.
+- **Fix**: Created `src/lib/scroll-sync.ts` with a module-level `_isSyncing` boolean and three exports: `isSyncing()`, `setSyncing(val)`, and `requestSyncFrame(callback)`. Updated both `markdown-editor.tsx` and `markdown-preview.tsx` to import and use this shared lock instead of their individual `isSyncingRef` refs. Removed the `isSyncingRef` declarations from both components.
+
+### Bug 2: Editor-only view doesn't fill screen height
+- **Root Cause**: In flexbox, a child with `flex-1` needs `min-h-0` to properly shrink below its content size. The editor container and textarea were missing this constraint.
+- **Fix**:
+  - `markdown-editor.tsx`: Added `min-h-0` to the root wrapper div (`relative flex h-full min-h-0 overflow-hidden`) and `min-h-0` to the textarea (`flex-1 min-h-0 resize-none ...`)
+  - `page.tsx`: Added `min-h-0` to the main editor container (`flex-1 min-h-0 overflow-hidden flex`) and the editor-only wrapper (`h-full min-h-0 flex-1 flex`) and the split-view editor wrapper (`h-full min-h-0 border-r-2 ...`)
+
+### Bug 3: Line numbers not vertically aligned with editor text
+- **Root Cause**: Line numbers used `text-xs` (0.75rem) while the textarea used `text-sm` (0.875rem), causing subpixel alignment differences between the two columns.
+- **Fix**:
+  - Changed line numbers container from no explicit text size to `text-sm font-mono`
+  - Changed each line number div from `text-xs font-mono` to `text-sm font-mono`
+  - Added `border-none` explicitly to the textarea to prevent browser default border from shifting layout
+  - Both columns now use identical `text-sm font-mono leading-6` with `pt-3` padding-top and `1.5rem` line-height
+
+### Bug 4: Preview-only view can't scroll
+- **Root Cause**: The wrapper div around `PreviewContextMenu` in preview-only mode (`flex-1 min-w-0 animate-editor-fade`) lacked `h-full overflow-hidden`, breaking the height chain from the flex parent down to the scrollable `.markdown-preview` div.
+- **Fix**: Changed the preview-only wrapper from `flex-1 min-w-0 animate-editor-fade` to `flex-1 min-w-0 h-full overflow-hidden animate-editor-fade`, ensuring an unbroken `h-full` chain from the flex container to the scrollable preview div.
+
+Files changed:
+- Created: `src/lib/scroll-sync.ts` (shared sync lock module)
+- Modified: `src/components/editor/markdown-editor.tsx` (bugs 1, 2, 3)
+- Modified: `src/components/editor/markdown-preview.tsx` (bug 1)
+- Modified: `src/app/page.tsx` (bugs 2, 4)
+
+Lint: passes clean, no errors.
+Dev server: compiles successfully, all API routes return 200.
+
+Stage Summary:
+- 4 UI bugs fixed: sync scroll infinite loop, editor height fill, line number alignment, preview scroll
+- 1 new module created: scroll-sync.ts (shared synchronization lock)
+- 3 existing files updated with targeted fixes
+- No breaking changes, no new features added
+
+---
+Task ID: 8
+Agent: Main Agent (with full-stack-developer subagent)
+Task: Fix 4 UI bugs reported by user
+
+Work Log:
+- Read worklog.md and analyzed project state
+- Identified 4 user-reported bugs in the editor
+
+### Bug 1: Sync scroll broken in split view
+- **Root Cause**: Editor's `handleScroll` in `markdown-editor.tsx` and preview's `handleScroll` in `markdown-preview.tsx` used separate `isSyncingRef` instances, causing infinite scroll loops
+- **Fix**: Created `src/lib/scroll-sync.ts` with shared module-level sync lock (`isSyncing()`, `setSyncing()`, `requestSyncFrame()`)
+- Updated both `markdown-editor.tsx` and `markdown-preview.tsx` to import and use the shared lock
+
+### Bug 2: Editor-only view doesn't fill screen height
+- **Root Cause**: Missing `min-h-0` on flexbox children preventing proper shrinking
+- **Fix**: Added `min-h-0` to root div and textarea in `markdown-editor.tsx`; added `min-h-0` to editor containers in `page.tsx` (editor-only and split view wrappers)
+
+### Bug 3: Line numbers not aligned with editor text
+- **Root Cause**: Line numbers used `text-xs` while textarea used `text-sm`, plus textarea had no explicit `border-none`
+- **Fix**: Changed line numbers from `text-xs` to `text-sm font-mono` to match textarea; added `border-none` to textarea element
+
+### Bug 4: Preview-only view can't scroll
+- **Root Cause**: Broken `h-full` chain from flex container down to scrollable preview div
+- **Fix**: Added `h-full overflow-hidden` to the preview wrapper div in `page.tsx` (the one with `flex-1 min-w-0`)
+
+### Files Modified:
+- `src/lib/scroll-sync.ts` (NEW - shared scroll sync lock)
+- `src/components/editor/markdown-editor.tsx` (bugs 1, 2, 3)
+- `src/components/editor/markdown-preview.tsx` (bug 1)
+- `src/app/page.tsx` (bugs 2, 4)
+
+### Verification:
+- Lint passes clean (0 errors)
+- Dev server compiles successfully, all API routes return 200
+
+Stage Summary:
+- 4 user-reported bugs fixed
+- 1 new utility module created: scroll-sync.ts
+- 3 existing files modified: markdown-editor.tsx, markdown-preview.tsx, page.tsx
+- No new features added; all changes are bug fixes only
+- 15-minute cron review task created (job ID: 103250)
