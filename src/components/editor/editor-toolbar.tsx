@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   SaveIcon,
+  Undo2Icon,
+  Redo2Icon,
   EyeIcon,
   Columns2Icon,
   FileTextIcon,
@@ -318,29 +320,31 @@ export default function EditorToolbar({
   const showTocToggle = viewMode === "preview" || viewMode === "split";
 
   return (
-    <div className="flex items-center gap-1 px-2 py-1 border-b border-border/60 bg-background/90 backdrop-blur-sm">
-      {/* Sidebar toggle */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 hover:bg-accent/80 hover:scale-105 active:scale-95 transition-all duration-150"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            {sidebarOpen ? (
-              <PanelLeftCloseIcon className="h-3.5 w-3.5" />
-            ) : (
-              <PanelLeftIcon className="h-3.5 w-3.5" />
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          Toggle Sidebar
-        </TooltipContent>
-      </Tooltip>
+    <div className="flex items-center gap-1 px-2 py-1 border-b border-border/60 bg-background/90 backdrop-blur-sm overflow-x-auto scrollbar-none" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+      {/* Sidebar toggle - hidden on mobile (uses hamburger) */}
+      <div className="hidden md:block">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 hover:bg-accent/80 hover:scale-105 active:scale-95 transition-all duration-150"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+            >
+              {sidebarOpen ? (
+                <PanelLeftCloseIcon className="h-3.5 w-3.5" />
+              ) : (
+                <PanelLeftIcon className="h-3.5 w-3.5" />
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            Toggle Sidebar
+          </TooltipContent>
+        </Tooltip>
+      </div>
 
-      <Separator orientation="vertical" className="h-4 mx-1" />
+      <Separator orientation="vertical" className="h-4 mx-1 hidden md:block" />
 
       {/* File name */}
       <div className="flex items-center gap-1.5 min-w-0 flex-shrink-0">
@@ -355,12 +359,34 @@ export default function EditorToolbar({
 
       <Separator orientation="vertical" className="h-4 mx-1" />
 
-      {/* Save */}
+      {/* Save + Undo/Redo */}
       <ToolbarButton
         icon={<SaveIcon className="h-3.5 w-3.5" />}
         label="Save"
         shortcut="Ctrl+S"
         onClick={handleSave}
+      />
+      <ToolbarButton
+        icon={<Undo2Icon className="h-3.5 w-3.5" />}
+        label="Undo"
+        shortcut="Ctrl+Z"
+        onClick={() => {
+          const store = useEditorStore.getState();
+          if (store.selectedFileId && store.fileHistory.length > 0 && store.historyIndex > 0) {
+            store.undoHistory();
+          }
+        }}
+      />
+      <ToolbarButton
+        icon={<Redo2Icon className="h-3.5 w-3.5" />}
+        label="Redo"
+        shortcut="Ctrl+Shift+Z"
+        onClick={() => {
+          const store = useEditorStore.getState();
+          if (store.selectedFileId && store.fileHistory.length > 0 && store.historyIndex < store.fileHistory.length - 1) {
+            store.redoHistory();
+          }
+        }}
       />
 
       <Separator orientation="vertical" className="h-4 mx-0.5" />
@@ -375,17 +401,17 @@ export default function EditorToolbar({
 
       <Separator orientation="vertical" className="h-4 mx-0.5" />
 
-      {/* Group 2: Headings */}
-      <div className="flex items-center gap-0.5">
+      {/* Group 2: Headings - hidden on very small screens */}
+      <div className="hidden md:flex items-center gap-0.5">
         {headingButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
       </div>
 
-      <Separator orientation="vertical" className="h-4 mx-0.5" />
+      <Separator orientation="vertical" className="h-4 mx-0.5 hidden md:block" />
 
-      {/* Group 3: Insert */}
-      <div className="flex items-center gap-0.5">
+      {/* Group 3: Insert - hidden on very small screens */}
+      <div className="hidden lg:flex items-center gap-0.5">
         {insertButtons.map((btn) => (
           <ToolbarButton key={btn.label} {...btn} />
         ))}
@@ -395,22 +421,26 @@ export default function EditorToolbar({
 
       <Separator orientation="vertical" className="h-4 mx-0.5" />
 
-      {/* View mode toggle */}
+      {/* View mode toggle - responsive with text labels */}
       <div className="flex items-center gap-0.5 bg-muted/70 rounded-md p-0.5">
         {([
-          { mode: "editor" as ViewMode, icon: <FileTextIcon className="h-3.5 w-3.5" />, label: "Editor" },
-          { mode: "split" as ViewMode, icon: <Columns2Icon className="h-3.5 w-3.5" />, label: "Split" },
-          { mode: "preview" as ViewMode, icon: <EyeIcon className="h-3.5 w-3.5" />, label: "Preview" },
+          { mode: "editor" as ViewMode, icon: <FileTextIcon className="h-3.5 w-3.5" />, label: "编辑" },
+          { mode: "split" as ViewMode, icon: <Columns2Icon className="h-3.5 w-3.5" />, label: "分屏" },
+          { mode: "preview" as ViewMode, icon: <EyeIcon className="h-3.5 w-3.5" />, label: "预览" },
         ]).map(({ mode, icon, label }) => (
           <Tooltip key={mode}>
             <TooltipTrigger asChild>
               <Button
                 variant={viewMode === mode ? "secondary" : "ghost"}
-                size="icon"
-                className="h-6 w-6"
+                size="sm"
+                className={cn(
+                  "h-6 gap-1 px-2 text-[11px] font-medium transition-all duration-150",
+                  viewMode === mode && "bg-background shadow-sm text-foreground"
+                )}
                 onClick={() => setViewMode(mode)}
               >
                 {icon}
+                <span className="hidden sm:inline">{label}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">
@@ -423,7 +453,7 @@ export default function EditorToolbar({
         ))}
       </div>
 
-      <Separator orientation="vertical" className="h-4 mx-0.5" />
+      <Separator orientation="vertical" className="h-4 mx-0.5 hidden sm:block" />
 
       {/* More Tools Dropdown */}
       <DropdownMenu>

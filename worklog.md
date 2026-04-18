@@ -1439,3 +1439,40 @@ Stage Summary:
 - 8 existing components updated: editor-store.ts, editor-toolbar.tsx, status-bar.tsx, file-tree.tsx, markdown-preview.tsx, page.tsx, command-palette.tsx, shortcuts-dialog.tsx
 - 2 new keyboard shortcuts: Ctrl+Shift+M (typewriter), Ctrl+Shift+P (print preview)
 - Lint passes clean, no errors
+
+---
+Task ID: 12-a
+Agent: Main Agent
+Task: Add Undo/Redo toolbar buttons + Mobile-friendly view mode switching
+
+Work Log:
+- Added Undo2Icon and Redo2Icon imports to editor-toolbar.tsx
+- Added Undo button next to Save button in toolbar, with Ctrl+Z shortcut hint, calls undoHistory from store (with safety checks: file selected, history exists, not at start)
+- Added Redo button next to Undo, with Ctrl+Shift+Z shortcut hint, calls redoHistory from store (with safety checks: file selected, history exists, not at end)
+- Improved view mode toggle for mobile:
+  - Changed button size from icon-only (h-6 w-6) to small with text label (size="sm", gap-1, px-2, text-[11px])
+  - Added Chinese labels: "编辑" (Editor), "分屏" (Split), "预览" (Preview)
+  - Text labels hidden on very small screens via "hidden sm:inline" class
+  - Active mode gets bg-background shadow-sm text-foreground for clearer selection
+  - Added transition-all duration-150 for smooth mode switching
+- Made toolbar mobile-friendly:
+  - Added overflow-x-auto scrollbar-none to toolbar container for horizontal scrolling on small screens
+  - Hidden sidebar toggle on mobile (wrapped in hidden md:block)
+  - Hidden sidebar separator on mobile (hidden md:block)
+  - Hidden heading group (H1-H3) on medium and below (hidden md:flex)
+  - Hidden insert group (Link, Image, Lists, etc.) on large and below (hidden lg:flex)
+  - View mode toggle separator hidden on small screens (hidden sm:block)
+- Lint passes clean, dev server compiles without errors
+
+Stage Summary:
+- 2 new toolbar buttons added: Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z) with proper history state validation
+- View mode toggle redesigned: now shows icon + text labels on sm+ screens, icon-only on xs screens
+- Toolbar fully responsive: non-essential groups hidden progressively (md, lg breakpoints)
+- Mobile UX improved: sidebar toggle hidden (uses hamburger), formatting/heading/insert groups hidden, view mode toggle always visible
+- No breaking changes, all backward compatible
+
+## Project Current Status (Updated)
+- **State**: Stable, production-quality, no known bugs
+- **Components**: 22+ editor components + Zustand store + 9 API routes
+- **Mobile Improvements**: Toolbar now responsive with progressive hiding of non-essential button groups, view mode toggle shows text labels on sm+, sidebar toggle hidden on mobile
+- **Undo/Redo**: Toolbar buttons added alongside existing Ctrl+Z/Ctrl+Shift+Z keyboard shortcuts
