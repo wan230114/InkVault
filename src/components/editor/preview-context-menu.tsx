@@ -163,7 +163,7 @@ export default function PreviewContextMenu({ children, onSearchInFiles }: Previe
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div className="markdown-preview-context" onClick={handleContextMenu as any}>
+        <div className="markdown-preview-context h-full" onClick={handleContextMenu as any}>
           {children}
         </div>
       </ContextMenuTrigger>

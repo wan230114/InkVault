@@ -7,7 +7,7 @@ import { useEditorStore } from "@/store/editor-store";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { useTheme } from "next-themes";
-import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, ExternalLinkIcon, ArrowUpIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MermaidRenderer from "@/components/editor/mermaid-renderer";
 import { isSyncing, setSyncing, requestSyncFrame } from "@/lib/scroll-sync";
@@ -141,6 +141,25 @@ function MarkdownPreviewInner({
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const headingIds = useHeadingIds(content);
+  const [showBackToTop, setShowBackToTop] = React.useState(false);
+  const [canScrollTop, setCanScrollTop] = React.useState(false);
+  const [canScrollBottom, setCanScrollBottom] = React.useState(false);
+  const previewRef = React.useRef<HTMLDivElement>(null);
+
+  const handleScrollInternal = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    setShowBackToTop(el.scrollTop > 200);
+    setCanScrollTop(el.scrollTop > 2);
+    setCanScrollBottom(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+    onScroll?.(e);
+  }, [onScroll]);
+
+  const scrollToTop = React.useCallback(() => {
+    const el = previewRef.current;
+    if (el) {
+      el.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
 
   // Build reverse map: full heading text -> id
   const getHeadingId = useCallback(
@@ -183,7 +202,22 @@ function MarkdownPreviewInner({
   }
 
   return (
-    <div className="markdown-preview overflow-y-auto h-full p-8 md:p-10 lg:p-12" onScroll={onScroll}>
+    <div className="h-full relative">
+      {/* Top gradient fade overlay */}
+      <div
+        className={cn(
+          "preview-fade-top",
+          canScrollTop ? "opacity-100" : "opacity-0"
+        )}
+      />
+      {/* Bottom gradient fade overlay */}
+      <div
+        className={cn(
+          "preview-fade-bottom",
+          canScrollBottom ? "opacity-100" : "opacity-0"
+        )}
+      />
+      <div ref={previewRef} className="markdown-preview overflow-y-auto h-full p-8 md:p-10 lg:p-12" onScroll={handleScrollInternal}>
       <article className="prose prose-sm dark:prose-invert max-w-3xl mx-auto prose-headings:font-semibold prose-p:leading-7 prose-pre:p-0 prose-img:my-3">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
@@ -320,6 +354,26 @@ function MarkdownPreviewInner({
           {content}
         </ReactMarkdown>
       </article>
+      </div>
+      {/* Back to Top button */}
+      <button
+        className={cn(
+          "fixed bottom-16 right-6 z-50 flex items-center justify-center",
+          "h-9 w-9 rounded-full",
+          "bg-emerald-500 text-white shadow-lg shadow-emerald-500/25",
+          "hover:bg-emerald-600 hover:shadow-emerald-500/40 hover:scale-110",
+          "active:scale-95",
+          "transition-all duration-200",
+          showBackToTop
+            ? "opacity-100 translate-y-0 pointer-events-auto"
+            : "opacity-0 translate-y-2 pointer-events-none"
+        )}
+        onClick={scrollToTop}
+        aria-label="Scroll to top"
+        title="Back to top"
+      >
+        <ArrowUpIcon className="h-4 w-4" />
+      </button>
     </div>
   );
 }

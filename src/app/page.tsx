@@ -1069,7 +1069,7 @@ export default function HomePage() {
           )}
 
           {/* Editor Area */}
-          <ResizablePanel defaultSize={sidebarOpen && !isMobile && !zenMode ? 80 : 100}>
+          <ResizablePanel defaultSize={sidebarOpen && !isMobile && !zenMode ? 80 : 100} className="overflow-hidden">
             {showWelcome ? (
               /* Welcome screen when no file selected */
               <WelcomeScreen

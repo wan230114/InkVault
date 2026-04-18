@@ -17,12 +17,16 @@ export function setSyncing(val: boolean): void {
 }
 
 /**
- * Schedule `callback` on the next animation frame and then clear the sync lock.
- * This is the canonical way to reset the flag after programmatic scrolling.
+ * Schedule `callback` and then clear the sync lock after a safe delay.
+ *
+ * Uses setTimeout instead of requestAnimationFrame to ensure the flag
+ * stays true until AFTER the browser fires the programmatic scroll event
+ * on the target element. rAF fires too early — before the async scroll
+ * event handler runs — which causes the feedback loop.
  */
 export function requestSyncFrame(callback: () => void): void {
-  requestAnimationFrame(() => {
+  setTimeout(() => {
     callback();
     _isSyncing = false;
-  });
+  }, 60);
 }

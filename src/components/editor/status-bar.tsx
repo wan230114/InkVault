@@ -3,12 +3,12 @@
 import React from "react";
 import { useEditorStore, type CursorPosition } from "@/store/editor-store";
 import {
-  FileTextIcon,
   TypeIcon,
   AlignLeftIcon,
   ClockIcon,
   CircleDotIcon,
   MousePointer2Icon,
+  CheckIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,7 @@ interface StatusBarProps {
   cursorPosition: CursorPosition;
   selectionLength: number;
   onStatsClick?: () => void;
+  wordGoal?: number;
 }
 
 function StatusBarItem({ children, title, onClick }: { children: React.ReactNode; title?: string; onClick?: () => void }) {
@@ -47,15 +48,25 @@ export default function StatusBar({
   cursorPosition,
   selectionLength,
   onStatsClick,
+  wordGoal = 1000,
 }: StatusBarProps) {
   const lines = content.split("\n").length;
   const characters = content.length;
   const words = content.trim() ? content.trim().split(/\s+/).length : 0;
   const readingTime = Math.max(1, Math.ceil(words / 200));
+  const progress = Math.min(words / wordGoal, 1);
+  const goalReached = words >= wordGoal;
 
   const formatNumber = (n: number) => {
     return n.toLocaleString();
   };
+
+  // SVG progress ring for word count
+  const ringSize = 18;
+  const strokeWidth = 2.5;
+  const radius = (ringSize - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference * (1 - progress);
 
   if (!selectedFileId) {
     return (
@@ -86,8 +97,49 @@ export default function StatusBar({
         </StatusBarItem>
         <StatusBarSeparator />
         <StatusBarItem title={`${words} words — click for statistics`} onClick={onStatsClick}>
-          <FileTextIcon className="h-3 w-3" />
-          <span className="font-medium">{formatNumber(words)}</span> words
+          <svg width={ringSize} height={ringSize} className="shrink-0" aria-hidden="true">
+            <circle
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={radius}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={strokeWidth}
+              className="text-muted-foreground/20"
+            />
+            {goalReached ? (
+              <circle
+                cx={ringSize / 2}
+                cy={ringSize / 2}
+                r={radius - 1}
+                fill="none"
+                stroke="oklch(0.6 0.15 155)"
+                strokeWidth={strokeWidth}
+              />
+            ) : (
+              <circle
+                cx={ringSize / 2}
+                cy={ringSize / 2}
+                r={radius}
+                fill="none"
+                stroke="oklch(0.6 0.15 155)"
+                strokeWidth={strokeWidth}
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="round"
+                transform={`rotate(-90 ${ringSize / 2} ${ringSize / 2})`}
+                className="transition-all duration-500 ease-out"
+              />
+            )}
+          </svg>
+          {goalReached ? (
+            <span className="text-emerald-500">
+              <CheckIcon className="h-3 w-3" />
+            </span>
+          ) : (
+            <span className="font-medium">{formatNumber(words)}</span>
+          )}
+          <span>words</span>
         </StatusBarItem>
         <StatusBarSeparator />
         <StatusBarItem title={`~${readingTime} min reading time`}>

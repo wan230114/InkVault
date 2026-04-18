@@ -3,7 +3,7 @@
 import React, { useCallback, useRef, useEffect, useState } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, BoldIcon, ItalicIcon, CodeIcon, Link2Icon } from "lucide-react";
 import { isSyncing, setSyncing, requestSyncFrame } from "@/lib/scroll-sync";
 
 interface MarkdownEditorProps {
@@ -25,6 +25,8 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const [activeLine, setActiveLine] = useState(1);
+  const [floatingPos, setFloatingPos] = useState<{ x: number; y: number } | null>(null);
+  const editorWrapperRef = useRef<HTMLDivElement>(null);
   // Sync scroll between editor and line numbers + preview
   const handleScroll = useCallback(() => {
     if (textareaRef.current && lineNumbersRef.current) {
@@ -79,6 +81,48 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
 
   const handleSelect = useCallback(() => {
     updateCursorInfo();
+    // Calculate floating toolbar position when text is selected
+    requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      const wrapper = editorWrapperRef.current;
+      if (!textarea || !wrapper) {
+        setFloatingPos(null);
+        return;
+      }
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      if (start === end || end - start < 1) {
+        setFloatingPos(null);
+        return;
+      }
+      // Estimate position using character offset and monospace font metrics
+      const text = textarea.value;
+      const textBeforeSelection = text.substring(0, end);
+      const lines = textBeforeSelection.split("\n");
+      const currentLineIndex = lines.length - 1;
+      const colInLine = lines[currentLineIndex].length;
+
+      const computedStyle = window.getComputedStyle(textarea);
+      const lineHeight = parseFloat(computedStyle.lineHeight) || 24;
+      const fontSize = parseFloat(computedStyle.fontSize) || 14;
+      const paddingTop = parseFloat(computedStyle.paddingTop) || 12;
+      const paddingLeft = parseFloat(computedStyle.paddingLeft) || 12;
+
+      const scrollTop = textarea.scrollTop;
+      const scrollLeft = textarea.scrollLeft;
+
+      // Approximate monospace character width
+      const charWidth = fontSize * 0.6;
+      const estimatedX = paddingLeft + colInLine * charWidth - scrollLeft;
+      const estimatedY = paddingTop + currentLineIndex * lineHeight - scrollTop;
+
+      const toolbarWidth = 160;
+      const toolbarHeight = 32;
+      const x = Math.max(4, Math.min(estimatedX - toolbarWidth / 2, textarea.clientWidth - toolbarWidth - 4));
+      const y = Math.max(4, estimatedY - toolbarHeight - 8);
+
+      setFloatingPos({ x, y });
+    });
   }, [updateCursorInfo]);
 
   // Update active line on content change
@@ -211,6 +255,41 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
     [setActiveContent, updateCursorInfo]
   );
 
+  // Format handler for floating toolbar
+  const handleFormat = useCallback((type: "bold" | "italic" | "code" | "link") => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const value = textarea.value;
+    const selectedText = value.substring(start, end);
+    if (!selectedText) return;
+
+    let prefix = "";
+    let suffix = "";
+    let cursorOffset = 0;
+
+    switch (type) {
+      case "bold":
+        prefix = "**"; suffix = "**"; cursorOffset = 2; break;
+      case "italic":
+        prefix = "*"; suffix = "*"; cursorOffset = 1; break;
+      case "code":
+        prefix = "`"; suffix = "`"; cursorOffset = 1; break;
+      case "link":
+        prefix = "["; suffix = "](url)"; cursorOffset = 1; break;
+    }
+
+    const newValue = value.substring(0, start) + prefix + selectedText + suffix + value.substring(end);
+    setActiveContent(newValue);
+    requestAnimationFrame(() => {
+      textarea.selectionStart = start + cursorOffset;
+      textarea.selectionEnd = start + cursorOffset + selectedText.length;
+      textarea.focus();
+      updateCursorInfo();
+    });
+  }, [setActiveContent, updateCursorInfo]);
+
   // Lines count for line numbers
   const lines = activeContent.split("\n");
   const lineCount = lines.length;
@@ -223,22 +302,23 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   }, []);
 
   return (
-    <div className="relative flex h-full min-h-0 overflow-hidden">
+    <div ref={editorWrapperRef} className="relative flex h-full min-h-0 overflow-hidden">
       {/* Line numbers */}
       <div
         ref={lineNumbersRef}
-        className="flex-shrink-0 w-14 bg-muted/50 border-r overflow-hidden text-right pr-3 pt-3 select-none text-sm font-mono"
-        style={{ fontVariantNumeric: "tabular-nums", lineHeight: "1.5rem" }}
+        className="line-numbers-container flex-shrink-0 w-14 bg-muted/50 border-r overflow-hidden text-right pr-3 select-none text-sm font-mono transition-colors duration-200"
+        style={{ fontVariantNumeric: "tabular-nums", lineHeight: "24px", paddingTop: "12px", paddingBottom: "12px", fontSize: "14px" }}
       >
         {Array.from({ length: lineCount }, (_, i) => (
           <div
             key={i}
             className={cn(
-              "text-sm font-mono leading-6 transition-all duration-200",
+              "transition-all duration-200",
               i + 1 === activeLine
                 ? "text-emerald-500 font-semibold active-line-number"
                 : "text-muted-foreground/60"
             )}
+            style={{ lineHeight: "24px", height: "24px" }}
           >
             {i + 1}
           </div>
@@ -258,15 +338,18 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         onDrop={handleDrop}
         onKeyDown={handleKeyDown}
         className={cn(
-          "flex-1 min-h-0 resize-none bg-transparent p-3 pt-3 font-mono text-sm leading-6 focus:outline-none border-none",
+          "flex-1 min-h-0 resize-none bg-transparent font-mono focus:outline-none border-none",
           "placeholder:text-muted-foreground/50",
           !selectedFileId && "text-muted-foreground",
           "focus:border-l-2 focus:border-l-emerald-500/60",
           !wordWrap && "whitespace-pre overflow-x-auto"
         )}
         style={{
-          backgroundImage: "repeating-linear-gradient(transparent, transparent 1.5rem, oklch(0.7 0 0 / 6%) 1.5rem, oklch(0.7 0 0 / 6%) 1.5rem)",
-          backgroundSize: "100% 1.5rem",
+          padding: "12px",
+          lineHeight: "24px",
+          fontSize: "14px",
+          backgroundImage: "repeating-linear-gradient(transparent, transparent 24px, oklch(0.7 0 0 / 6%) 24px, oklch(0.7 0 0 / 6%) 24px)",
+          backgroundSize: "100% 24px",
           ...(wordWrap ? { overflowWrap: "break-word" } : {}),
         }}
         placeholder={
@@ -277,6 +360,49 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         spellCheck={false}
         disabled={!selectedFileId || isLoading}
       />
+
+      {/* Floating format toolbar */}
+      {floatingPos && (
+        <div
+          className="floating-selection-toolbar absolute flex items-center gap-0.5 bg-popover border border-border rounded-lg shadow-lg px-1 py-0.5"
+          style={{
+            left: floatingPos.x,
+            top: floatingPos.y,
+            opacity: floatingPos ? 1 : 0,
+            pointerEvents: floatingPos ? "auto" : "none",
+            transition: "opacity 0.15s ease, transform 0.15s ease",
+          }}
+        >
+          <button
+            className="h-7 w-7 flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors duration-100"
+            onClick={() => handleFormat("bold")}
+            title="Bold"
+          >
+            <BoldIcon className="h-3.5 w-3.5" />
+          </button>
+          <button
+            className="h-7 w-7 flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors duration-100"
+            onClick={() => handleFormat("italic")}
+            title="Italic"
+          >
+            <ItalicIcon className="h-3.5 w-3.5" />
+          </button>
+          <button
+            className="h-7 w-7 flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors duration-100"
+            onClick={() => handleFormat("code")}
+            title="Code"
+          >
+            <CodeIcon className="h-3.5 w-3.5" />
+          </button>
+          <button
+            className="h-7 w-7 flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors duration-100"
+            onClick={() => handleFormat("link")}
+            title="Link"
+          >
+            <Link2Icon className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Loading overlay */}
       {isLoading && (
