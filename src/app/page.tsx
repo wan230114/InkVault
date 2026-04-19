@@ -211,6 +211,8 @@ export default function HomePage() {
     fileTagsDialogFileId,
     setFileTagsDialogFileId,
     fileTags,
+    mobileActivePanel,
+    setMobileActivePanel,
   } = useEditorStore();
 
   const { theme, setTheme } = useTheme();
@@ -1118,9 +1120,35 @@ export default function HomePage() {
                 />
 
                 {/* Editor + Preview + AI Assistant */}
-                <div className="flex-1 min-h-0 overflow-hidden flex" key={editorFadeKey}>
+                <div className="flex-1 min-h-0 overflow-hidden flex flex-col" key={editorFadeKey}>
+                  {/* Mobile panel toggle - shown when in split view on mobile */}
+                  {isMobile && viewMode === "split" && (
+                    <div className="mobile-panel-toggle">
+                      <button
+                        className={cn(
+                          "active",
+                          mobileActivePanel === "editor" || undefined
+                        )}
+                        onClick={() => setMobileActivePanel("editor")}
+                      >
+                        <FileTextIcon className="h-3.5 w-3.5" />
+                        Editor
+                      </button>
+                      <button
+                        className={cn(
+                          "active",
+                          mobileActivePanel === "preview" || undefined
+                        )}
+                        onClick={() => setMobileActivePanel("preview")}
+                      >
+                        <EyeIcon className="h-3.5 w-3.5" />
+                        Preview
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex-1 min-h-0 overflow-hidden flex">
                   {viewMode === "editor" && (
-                    <div className="h-full min-h-0 flex-1 flex editor-textarea animate-editor-fade">
+                    <div className="h-full min-h-0 flex-1 flex editor-textarea animate-view-mode-enter">
                       <TypewriterMode>
                         <MarkdownEditor onInsertLink={handleInsertLink} />
                       </TypewriterMode>
@@ -1130,7 +1158,7 @@ export default function HomePage() {
                   {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
                   {viewMode === "preview" && (
                     <div className="h-full flex-1 flex relative">
-                      <div className="flex-1 min-w-0 h-full overflow-hidden animate-editor-fade">
+                      <div className="flex-1 min-w-0 h-full overflow-hidden animate-view-mode-enter">
                         <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
                           <MarkdownPreview onImageClick={handleImageClick} />
                         </PreviewContextMenu>
@@ -1138,10 +1166,10 @@ export default function HomePage() {
                       {showToc && <TableOfContents />}
                     </div>
                   )}
-                  {viewMode === "split" && (
+                  {viewMode === "split" && !isMobile && (
                     <ResizablePanelGroup direction="horizontal">
                       <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full min-h-0 border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-editor-fade flex">
+                        <div className="h-full min-h-0 border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-view-mode-enter flex">
                           <TypewriterMode>
                             <MarkdownEditor onInsertLink={handleInsertLink} />
                           </TypewriterMode>
@@ -1151,7 +1179,7 @@ export default function HomePage() {
                       <ResizableHandle withHandle className="bg-emerald-500/30 hover:bg-emerald-500/60 transition-colors duration-200 after:bg-emerald-500/40 after:hover:bg-emerald-500/70" />
                       <ResizablePanel defaultSize={50} minSize={20}>
                         <div className="h-full flex border-l border-border/60">
-                          <div className="flex-1 min-w-0 animate-editor-fade relative">
+                          <div className="flex-1 min-w-0 animate-view-mode-enter relative">
                             <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
                               <MarkdownPreview onImageClick={handleImageClick} />
                             </PreviewContextMenu>
@@ -1161,8 +1189,25 @@ export default function HomePage() {
                       </ResizablePanel>
                     </ResizablePanelGroup>
                   )}
-                  {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
-
+                  {/* Mobile: show single panel based on mobileActivePanel */}
+                  {viewMode === "split" && isMobile && (
+                    <div className="h-full min-h-0 flex-1 flex animate-view-mode-enter">
+                      {mobileActivePanel === "editor" ? (
+                        <>
+                          <TypewriterMode>
+                            <MarkdownEditor onInsertLink={handleInsertLink} />
+                          </TypewriterMode>
+                          {minimapVisible && <Minimap />}
+                        </>
+                      ) : (
+                        <div className="flex-1 min-w-0 h-full">
+                          <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
+                            <MarkdownPreview onImageClick={handleImageClick} />
+                          </PreviewContextMenu>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {/* History Panel */}
                   {!zenMode && historyPanelOpen && selectedFileId && (
                     <HistoryPanel open={historyPanelOpen} onClose={() => setHistoryPanelOpen(false)} />

@@ -3,8 +3,8 @@
 import React, { useCallback, useRef, useEffect, useState } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
-import { Loader2Icon, BoldIcon, ItalicIcon, CodeIcon, Link2Icon } from "lucide-react";
-import { isSyncing, setSyncing, requestSyncFrame } from "@/lib/scroll-sync";
+import { Loader2Icon, BoldIcon, ItalicIcon, CodeIcon, Link2Icon, HeadingIcon, ListIcon, FileTextIcon } from "lucide-react";
+import { isSyncing, setSyncing, requestSyncFrame, requestSmoothSync } from "@/lib/scroll-sync";
 
 interface MarkdownEditorProps {
   onInsertLink: (link: string) => void;
@@ -33,29 +33,16 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
     }
 
-    // Sync scroll to preview (using shared lock to prevent loops)
+    // Sync scroll to preview using smooth lerp
     if (!syncScroll || isSyncing()) return;
-    setSyncing(true);
 
     const editor = textareaRef.current;
-    if (!editor) {
-      setSyncing(false);
-      return;
-    }
-
-    // Find the preview container via the page-level ref
-    const scrollPercent =
-      editor.scrollHeight - editor.clientHeight > 0
-        ? editor.scrollTop / (editor.scrollHeight - editor.clientHeight)
-        : 0;
+    if (!editor) return;
 
     const previewEl = document.querySelector(".markdown-preview") as HTMLDivElement | null;
     if (previewEl) {
-      const previewMaxScroll = previewEl.scrollHeight - previewEl.clientHeight;
-      previewEl.scrollTop = scrollPercent * previewMaxScroll;
+      requestSmoothSync(editor, previewEl, 'editor-to-preview');
     }
-
-    requestSyncFrame(() => {});
   }, [syncScroll]);
 
   // Listen for external scroll sync requests
@@ -302,7 +289,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   }, []);
 
   return (
-    <div ref={editorWrapperRef} className="relative flex h-full min-h-0 overflow-hidden">
+    <div ref={editorWrapperRef} className="relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
       {/* Line numbers */}
       <div
         ref={lineNumbersRef}
@@ -352,11 +339,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
           backgroundSize: "100% 24px",
           ...(wordWrap ? { overflowWrap: "break-word" } : {}),
         }}
-        placeholder={
-          selectedFileId
-            ? "Start writing markdown..."
-            : "Select a file to start editing..."
-        }
+        placeholder={selectedFileId ? undefined : "Select a file to start editing..."}
         spellCheck={false}
         disabled={!selectedFileId || isLoading}
       />
@@ -408,6 +391,26 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       {isLoading && (
         <div className="absolute inset-0 bg-background/50 flex items-center justify-center">
           <Loader2Icon className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      )}
+
+      {/* Empty state with formatting hints */}
+      {selectedFileId && !isLoading && !activeContent.trim() && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+          <div className="text-center text-muted-foreground/40 select-none">
+            <FileTextIcon className="h-10 w-10 mx-auto mb-3" strokeWidth={1} />
+            <p className="text-sm font-medium mb-4">Start writing markdown...</p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[10px] font-mono">
+              <span className="text-muted-foreground/30"># Heading</span>
+              <span className="text-muted-foreground/30">**bold** / *italic*</span>
+              <span className="text-muted-foreground/30">- List item</span>
+              <span className="text-muted-foreground/30">[link](url)</span>
+              <span className="text-muted-foreground/30">{'>'} Blockquote</span>
+              <span className="text-muted-foreground/30">`inline code`</span>
+              <span className="text-muted-foreground/30">code block</span>
+              <span className="text-muted-foreground/30">--- divider</span>
+            </div>
+          </div>
         </div>
       )}
     </div>

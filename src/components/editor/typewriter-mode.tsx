@@ -68,7 +68,7 @@ export default function TypewriterMode({ children }: TypewriterModeProps) {
   }
 
   return (
-    <div className="relative flex-1">
+    <div className="relative flex-1 min-w-0">
       {children}
       {/* Dimming overlay */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden" ref={overlayRef}>

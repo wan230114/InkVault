@@ -10,7 +10,7 @@ import { useTheme } from "next-themes";
 import { CheckIcon, CopyIcon, ExternalLinkIcon, ArrowUpIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MermaidRenderer from "@/components/editor/mermaid-renderer";
-import { isSyncing, setSyncing, requestSyncFrame } from "@/lib/scroll-sync";
+import { isSyncing, setSyncing, requestSyncFrame, requestSmoothSync } from "@/lib/scroll-sync";
 
 // Parse headings to generate IDs
 function useHeadingIds(content: string) {
@@ -46,6 +46,19 @@ function CodeBlock({
   const [copied, setCopied] = React.useState(false);
   const language = className.replace(/language-/, "") || "text";
 
+  // Map language names to friendly display names
+  const friendlyLangMap: Record<string, string> = {
+    js: "JavaScript", ts: "TypeScript", tsx: "TSX", jsx: "JSX",
+    py: "Python", rb: "Ruby", rs: "Rust", go: "Go", java: "Java",
+    cpp: "C++", c: "C", cs: "C#", php: "PHP", swift: "Swift",
+    kt: "Kotlin", sh: "Shell", bash: "Bash", sql: "SQL",
+    html: "HTML", css: "CSS", json: "JSON", yaml: "YAML",
+    toml: "TOML", xml: "XML", md: "Markdown", txt: "Text",
+    dockerfile: "Dockerfile", graphql: "GraphQL", vue: "Vue",
+    scss: "SCSS", sass: "Sass", less: "Less",
+  };
+  const friendlyLang = friendlyLangMap[language.toLowerCase()] || language;
+
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(codeText);
@@ -65,29 +78,27 @@ function CodeBlock({
   }, [codeText]);
 
   return (
-    <div className="relative group my-3 rounded-lg overflow-hidden shadow-sm">
-      {/* Subtle gradient background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-muted/30 to-transparent pointer-events-none" />
-      {/* Language badge + copy button */}
-      <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
-        <span className="text-[10px] font-mono text-white/50 bg-white/10 px-1.5 py-0.5 rounded backdrop-blur-sm">
-          {language}
+    <div className="relative group my-4 rounded-lg overflow-hidden shadow-sm border border-border/40">
+      {/* Header with language badge and copy button */}
+      <div className="code-block-header">
+        <span className="code-lang-badge">
+          {friendlyLang}
         </span>
         <button
           className={cn(
-            "flex items-center justify-center h-6 w-6 rounded transition-all duration-150",
+            "flex items-center justify-center h-6 px-2 rounded transition-all duration-150 text-xs",
             copied
-              ? "bg-emerald-500/20 text-emerald-400"
-              : "bg-white/10 text-white/50 hover:bg-white/20 hover:text-white/80 opacity-0 group-hover:opacity-100"
+              ? "text-emerald-500"
+              : "text-muted-foreground hover:text-foreground hover:bg-accent/80"
           )}
           onClick={handleCopy}
           title={copied ? "Copied!" : "Copy code"}
           aria-label={copied ? "Copied!" : "Copy code"}
         >
           {copied ? (
-            <CheckIcon className="h-3.5 w-3.5" />
+            <span className="flex items-center gap-1"><CheckIcon className="h-3 w-3" /> Copied</span>
           ) : (
-            <CopyIcon className="h-3.5 w-3.5" />
+            <span className="flex items-center gap-1"><CopyIcon className="h-3 w-3" /> Copy</span>
           )}
         </button>
       </div>
@@ -97,10 +108,10 @@ function CodeBlock({
         PreTag="div"
         customStyle={{
           margin: 0,
-          borderRadius: "0.5rem",
+          borderRadius: "0 0 0.5rem 0.5rem",
           fontSize: "0.8125rem",
           background: isDark ? "#1a1a2e" : "#f6f8fa",
-          paddingTop: "2rem",
+          padding: "1rem",
         }}
       >
         {codeText.replace(/\n$/, "")}
@@ -217,7 +228,7 @@ function MarkdownPreviewInner({
           canScrollBottom ? "opacity-100" : "opacity-0"
         )}
       />
-      <div ref={previewRef} className="markdown-preview overflow-y-auto h-full p-8 md:p-10 lg:p-12" onScroll={handleScrollInternal}>
+      <div ref={previewRef} className="markdown-preview overflow-y-auto h-full p-6 md:p-8 lg:p-10" onScroll={handleScrollInternal}>
       <article className="prose prose-sm dark:prose-invert max-w-3xl mx-auto prose-headings:font-semibold prose-p:leading-7 prose-pre:p-0 prose-img:my-3">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
@@ -382,31 +393,18 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
   const { activeContent, selectedFileId, syncScroll } = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Scroll sync: when the editor scrolls, sync the preview (using shared lock to prevent loops)
+  // Scroll sync: when the preview scrolls, sync the editor (using smooth lerp)
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       if (!syncScroll || isSyncing()) return;
-      setSyncing(true);
 
       const editor = document.querySelector(".editor-textarea textarea") as HTMLTextAreaElement | null;
       const preview = e.currentTarget;
       if (!editor || !preview) {
-        setSyncing(false);
         return;
       }
 
-      // Calculate percentage
-      const scrollPercent =
-        preview.scrollHeight - preview.clientHeight > 0
-          ? preview.scrollTop / (preview.scrollHeight - preview.clientHeight)
-          : 0;
-
-      const editorMaxScroll = editor.scrollHeight - editor.clientHeight;
-      const targetScroll = scrollPercent * editorMaxScroll;
-
-      editor.scrollTop = targetScroll;
-
-      requestSyncFrame(() => {});
+      requestSmoothSync(preview, editor, 'preview-to-editor');
     },
     [syncScroll]
   );
@@ -415,21 +413,15 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
   React.useEffect(() => {
     const el = containerRef.current;
     if (el) {
-      (el as any).__syncFromEditor = (scrollTop: number, scrollHeight: number, clientHeight: number) => {
+      (el as any).__syncFromEditor = (editorEl: HTMLElement) => {
         if (!syncScroll || isSyncing()) return;
-        setSyncing(true);
 
         const preview = el.querySelector(".markdown-preview") as HTMLDivElement | null;
         if (!preview) {
-          setSyncing(false);
           return;
         }
 
-        const scrollPercent = scrollHeight - clientHeight > 0 ? scrollTop / (scrollHeight - clientHeight) : 0;
-        const previewMaxScroll = preview.scrollHeight - preview.clientHeight;
-        preview.scrollTop = scrollPercent * previewMaxScroll;
-
-        requestSyncFrame(() => {});
+        requestSmoothSync(editorEl, preview, 'editor-to-preview');
       };
     }
   }, [syncScroll]);
@@ -437,9 +429,9 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
   if (!selectedFileId) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground">
-        <div className="text-center">
-          <div className="text-4xl mb-2 opacity-30">📝</div>
-          <p className="text-sm">Select a file to preview</p>
+        <div className="text-center animate-float">
+          <div className="text-5xl mb-3 opacity-30">📝</div>
+          <p className="text-sm font-medium">Select a file to preview</p>
         </div>
       </div>
     );
@@ -448,9 +440,10 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
   if (!activeContent.trim()) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground">
-        <div className="text-center">
-          <div className="text-4xl mb-2 opacity-30">✨</div>
-          <p className="text-sm">Start writing to see the preview</p>
+        <div className="text-center animate-float">
+          <div className="text-5xl mb-3 opacity-30">✨</div>
+          <p className="text-sm font-medium mb-1">Start writing to see the preview</p>
+          <p className="text-xs opacity-50">Your markdown will render here in real time</p>
         </div>
       </div>
     );

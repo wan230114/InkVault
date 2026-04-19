@@ -79,6 +79,8 @@ interface EditorState {
   fileHistory: HistoryEntry[];
   historyIndex: number;
   typewriterMode: boolean;
+  mobileActivePanel: 'editor' | 'preview';
+  dailyWordGoal: number;
 
   // Actions
   fetchTree: () => Promise<void>;
@@ -103,6 +105,8 @@ interface EditorState {
   setTocVisible: (visible: boolean) => void;
   setZenMode: (zen: boolean) => void;
   setTypewriterMode: (enabled: boolean) => void;
+  setMobileActivePanel: (panel: 'editor' | 'preview') => void;
+  setDailyWordGoal: (goal: number) => void;
   setWordWrap: (wrap: boolean) => void;
   setMinimapVisible: (visible: boolean) => void;
   setEditorTheme: (theme: string) => void;
@@ -148,6 +152,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   tocVisible: true,
   zenMode: false,
   typewriterMode: false,
+  mobileActivePanel: 'editor' as const,
+  dailyWordGoal: typeof window !== 'undefined' ? parseInt(localStorage.getItem('collabmd-word-goal') || '1000', 10) : 1000,
   starredFiles: new Set<string>(JSON.parse(typeof window !== 'undefined' ? localStorage.getItem('collabmd-starred') || '[]' : '[]')),
   notifications: [],
   wordWrap: true,
@@ -488,6 +494,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setTocVisible: (visible: boolean) => set({ tocVisible: visible }),
   setZenMode: (zen: boolean) => set({ zenMode: zen }),
   setTypewriterMode: (enabled: boolean) => set({ typewriterMode: enabled }),
+  setMobileActivePanel: (panel: 'editor' | 'preview') => set({ mobileActivePanel: panel }),
+  setDailyWordGoal: (goal: number) => {
+    set({ dailyWordGoal: goal });
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('collabmd-word-goal', String(goal));
+    }
+  },
   setWordWrap: (wrap: boolean) => set({ wordWrap: wrap }),
   setMinimapVisible: (visible: boolean) => set({ minimapVisible: visible }),
   setEditorTheme: (theme: string) => {
