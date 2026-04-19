@@ -338,7 +338,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         onDrop={handleDrop}
         onKeyDown={handleKeyDown}
         className={cn(
-          "flex-1 min-h-0 resize-none bg-transparent font-mono focus:outline-none border-none",
+          "flex-1 min-h-0 h-full resize-none bg-transparent font-mono focus:outline-none border-none overflow-y-auto",
           "placeholder:text-muted-foreground/50",
           !selectedFileId && "text-muted-foreground",
           "focus:border-l-2 focus:border-l-emerald-500/60",

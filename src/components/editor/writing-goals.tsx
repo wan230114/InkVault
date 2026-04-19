@@ -5,11 +5,15 @@ import { useEditorStore } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
 import {
   TargetIcon,
-  XIcon,
   Edit3Icon,
   CheckIcon,
   PartyPopperIcon,
 } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 const STORAGE_KEY = "collabmd-writing-goals";
 
@@ -52,7 +56,6 @@ function saveData(data: GoalsData) {
 
 export default function WritingGoals() {
   const { activeContent } = useEditorStore();
-  const [visible, setVisible] = useState(true);
   const [data, setData] = useState<GoalsData | null>(null);
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState("1000");
@@ -109,7 +112,7 @@ export default function WritingGoals() {
     setEditing(false);
   }, [editValue, data]);
 
-  if (!data || !visible) return null;
+  if (!data) return null;
 
   const progress = Math.min(100, Math.round((data.dailyWordCount / data.goal) * 100));
   const remaining = Math.max(0, data.goal - data.dailyWordCount);
@@ -128,151 +131,154 @@ export default function WritingGoals() {
   const circumference = 2 * Math.PI * 32;
   const strokeDashoffset = circumference - (progress / 100) * circumference;
 
+  const goalReached = data.dailyWordCount >= data.goal;
+
   return (
-    <>
-      {/* Floating panel */}
-      <div
-        className={cn(
-          "fixed bottom-10 right-4 z-30 bg-background border border-border/60 rounded-lg shadow-sm p-3 transition-all duration-200",
-          "w-48",
-          celebrating && "scale-105"
-        )}
-      >
-        {/* Close button */}
+    <Popover>
+      <PopoverTrigger asChild>
         <button
-          className="absolute top-2 right-2 h-5 w-5 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground hover:text-foreground transition-all duration-150"
-          onClick={() => setVisible(false)}
-          title="Hide goals"
+          className={cn(
+            "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs transition-colors duration-150 cursor-pointer",
+            goalReached
+              ? "bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/20"
+              : "bg-muted hover:bg-accent/80 text-muted-foreground/80 hover:text-foreground/80"
+          )}
+          title="Daily writing goal - click for details"
         >
-          <XIcon className="h-3 w-3" />
+          <TargetIcon className="h-3 w-3" />
+          <span className="font-medium">{progress}%</span>
         </button>
-
-        <div className="flex items-center gap-3">
-          {/* Circular progress */}
-          <div className="relative shrink-0" style={{ width: 72, height: 72 }}>
-            <svg width="72" height="72" viewBox="0 0 72 72" className="-rotate-90" shapeRendering="geometricPrecision">
-              <circle
-                cx="36"
-                cy="36"
-                r="32"
-                fill="none"
-                stroke="currentColor"
-                className="text-muted/50"
-                strokeWidth="4"
-                shapeRendering="geometricPrecision"
-              />
-              <circle
-                cx="36"
-                cy="36"
-                r="32"
-                fill="none"
-                stroke="currentColor"
-                className={cn(
-                  progress >= 100 ? "text-emerald-400" : "text-emerald-500"
-                )}
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                style={{ transition: "stroke-dashoffset 0.5s ease" }}
-                shapeRendering="geometricPrecision"
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-base font-bold leading-none">{progress}%</span>
-              <span className="text-[8px] text-muted-foreground mt-0.5 leading-none">
-                {data.dailyWordCount}/{data.goal}
-              </span>
-            </div>
-          </div>
-
-          {/* Info */}
-          <div className="flex-1 min-w-0">
-            <div className="text-xs font-medium flex items-center gap-1 mb-1">
-              <TargetIcon className="h-3 w-3 text-emerald-500" />
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={8}
+        className="w-56 p-0"
+      >
+        <div className="p-3">
+          {/* Header */}
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-1.5 text-xs font-medium">
+              <TargetIcon className="h-3.5 w-3.5 text-emerald-500" />
               Daily Goal
             </div>
+          </div>
 
-            {editing ? (
-              <div className="flex items-center gap-1">
-                <input
-                  ref={editInputRef}
-                  type="number"
-                  min={1}
-                  value={editValue}
-                  onChange={(e) => setEditValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleSaveGoal();
-                    if (e.key === "Escape") setEditing(false);
-                  }}
-                  className="w-16 h-6 text-xs border rounded px-1.5 bg-background"
+          {/* Circular progress */}
+          <div className="flex items-center gap-3">
+            <div className="relative shrink-0" style={{ width: 72, height: 72 }}>
+              <svg width="72" height="72" viewBox="0 0 72 72" className="-rotate-90" shapeRendering="geometricPrecision">
+                <circle
+                  cx="36"
+                  cy="36"
+                  r="32"
+                  fill="none"
+                  stroke="currentColor"
+                  className="text-muted/50"
+                  strokeWidth="4"
+                  shapeRendering="geometricPrecision"
                 />
+                <circle
+                  cx="36"
+                  cy="36"
+                  r="32"
+                  fill="none"
+                  stroke="currentColor"
+                  className={cn(
+                    progress >= 100 ? "text-emerald-400" : "text-emerald-500"
+                  )}
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  style={{ transition: "stroke-dashoffset 0.5s ease" }}
+                  shapeRendering="geometricPrecision"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-base font-bold leading-none">{progress}%</span>
+                <span className="text-[8px] text-muted-foreground mt-0.5 leading-none">
+                  {data.dailyWordCount}/{data.goal}
+                </span>
+              </div>
+            </div>
+
+            {/* Info */}
+            <div className="flex-1 min-w-0">
+              {editing ? (
+                <div className="flex items-center gap-1">
+                  <input
+                    ref={editInputRef}
+                    type="number"
+                    min={1}
+                    value={editValue}
+                    onChange={(e) => setEditValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleSaveGoal();
+                      if (e.key === "Escape") setEditing(false);
+                    }}
+                    className="w-16 h-6 text-xs border rounded px-1.5 bg-background"
+                  />
+                  <button
+                    className="h-6 w-6 flex items-center justify-center rounded hover:bg-accent text-emerald-500"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSaveGoal();
+                    }}
+                  >
+                    <CheckIcon className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : (
                 <button
-                  className="h-6 w-6 flex items-center justify-center rounded hover:bg-accent text-emerald-500"
-                  onClick={handleSaveGoal}
+                  className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditValue(String(data.goal));
+                    setEditing(true);
+                  }}
                 >
-                  <CheckIcon className="h-3 w-3" />
+                  <Edit3Icon className="h-2.5 w-2.5" />
+                  {data.goal.toLocaleString()} words
                 </button>
-              </div>
-            ) : (
-              <button
-                className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors"
-                onClick={() => {
-                  setEditValue(String(data.goal));
-                  setEditing(true);
-                }}
-              >
-                <Edit3Icon className="h-2.5 w-2.5" />
-                {data.goal.toLocaleString()} words
-              </button>
-            )}
+              )}
 
-            {remaining > 0 ? (
-              <div className="text-[10px] text-muted-foreground mt-1">
-                {remaining} remaining
-                {timeRemaining !== null && timeRemaining > 0 && (
-                  <span> · ~{timeRemaining}m left</span>
-                )}
-              </div>
-            ) : (
-              <div className="text-[10px] text-emerald-500 font-medium mt-1 flex items-center gap-0.5">
-                <PartyPopperIcon className="h-2.5 w-2.5" />
-                Goal reached!
-              </div>
-            )}
+              {remaining > 0 ? (
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  {remaining} remaining
+                  {timeRemaining !== null && timeRemaining > 0 && (
+                    <span> · ~{timeRemaining}m left</span>
+                  )}
+                </div>
+              ) : (
+                <div className="text-[10px] text-emerald-500 font-medium mt-1 flex items-center gap-0.5">
+                  <PartyPopperIcon className="h-2.5 w-2.5" />
+                  Goal reached!
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* Celebration confetti */}
+          {celebrating && (
+            <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-lg">
+              {Array.from({ length: 12 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="absolute w-1.5 h-1.5 rounded-full animate-bounce"
+                  style={{
+                    backgroundColor: ["#10b981", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899"][i % 6],
+                    left: `${10 + (i * 7)}%`,
+                    top: `${10 + (i * 5)}%`,
+                    animationDelay: `${i * 50}ms`,
+                    animationDuration: `${0.4 + Math.random() * 0.4}s`,
+                  }}
+                />
+              ))}
+            </div>
+          )}
         </div>
-
-        {/* Celebration confetti */}
-        {celebrating && (
-          <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-xl">
-            {Array.from({ length: 12 }).map((_, i) => (
-              <div
-                key={i}
-                className="absolute w-1.5 h-1.5 rounded-full animate-bounce"
-                style={{
-                  backgroundColor: ["#10b981", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899"][i % 6],
-                  left: `${10 + (i * 7)}%`,
-                  top: `${10 + (i * 5)}%`,
-                  animationDelay: `${i * 50}ms`,
-                  animationDuration: `${0.4 + Math.random() * 0.4}s`,
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Toggle button in bottom-right (shown when panel is hidden) */}
-      {!visible && (
-        <button
-          className="fixed bottom-10 right-4 z-30 h-8 w-8 flex items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg hover:bg-emerald-600 transition-colors"
-          onClick={() => setVisible(true)}
-          title="Show writing goals"
-        >
-          <TargetIcon className="h-4 w-4" />
-        </button>
-      )}
-    </>
+      </PopoverContent>
+    </Popover>
   );
 }

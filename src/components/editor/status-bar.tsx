@@ -11,6 +11,7 @@ import {
   CheckIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import WritingGoals from "@/components/editor/writing-goals";
 
 interface StatusBarProps {
   content: string;
@@ -157,6 +158,9 @@ export default function StatusBar({
         )}
       </div>
       <div className="flex items-center gap-3">
+        {/* Writing Goals indicator (compact popover) */}
+        <WritingGoals />
+        <StatusBarSeparator />
         {/* Cursor position */}
         <StatusBarItem title={`Line ${cursorPosition.line}, Column ${cursorPosition.col}`}>
           Ln <span className="font-medium">{cursorPosition.line}</span>,<span className="font-medium">{cursorPosition.col}</span>

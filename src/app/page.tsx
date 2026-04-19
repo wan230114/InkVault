@@ -30,7 +30,6 @@ import SnippetDialog from "@/components/editor/snippet-dialog";
 import SearchDialog from "@/components/editor/search-dialog";
 import VersionHistory from "@/components/editor/version-history";
 import ExportDialog from "@/components/editor/export-dialog";
-import WritingGoals from "@/components/editor/writing-goals";
 import NotificationCenter from "@/components/editor/notification-center";
 import Minimap from "@/components/editor/minimap";
 import ThemeSelector from "@/components/editor/theme-selector";
@@ -1295,8 +1294,7 @@ export default function HomePage() {
         existingTable={existingTableMd}
       />
 
-      {/* Writing Goals floating panel */}
-      {!zenMode && selectedFileId && <WritingGoals />}
+
 
       {/* Drag & Drop overlay */}
       {isDragging && (

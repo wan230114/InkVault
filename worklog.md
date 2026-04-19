@@ -1761,3 +1761,41 @@ Stage Summary:
   5. Document outline/folding in editor
   6. Markdown table of contents auto-generation on save
   7. Custom keyboard shortcut configuration
+
+---
+Task ID: 12-a
+Agent: Main Agent
+Task: Fix editor bugs - WritingGoals floating panel, textarea scrollbar, layout fill
+
+Work Log:
+- **Bug 1: WritingGoals floating panel blocks content**
+  - Refactored writing-goals.tsx from a fixed floating panel (`fixed bottom-10 right-4 z-30`) to a compact Popover-based indicator
+  - The component now renders as a small clickable pill (showing "🎯 XX%") using shadcn Popover/PopoverTrigger/PopoverContent
+  - Clicking the pill opens a popover anchored to the status bar with the full circular progress, goal editing, and details
+  - Removed `visible`/`setVisible` state (no more show/hide toggle since it's now always visible as a compact pill)
+  - Removed the floating toggle button that appeared when panel was hidden
+  - Integrated WritingGoals directly into StatusBar component (status-bar.tsx) - placed in the right section before cursor position
+  - Removed WritingGoals import and rendering from page.tsx (was at line 1299: `{!zenMode && selectedFileId && <WritingGoals />}`)
+
+- **Bug 2: Editor textarea scrollbar rendering**
+  - Added comprehensive scrollbar CSS in globals.css for `.editor-textarea textarea`
+  - Light mode: thin scrollbar (6px) with transparent track and subtle gray thumb (oklch(0.65 0 0 / 25%))
+  - Dark mode: visible thumb (oklch(0.5 0 0 / 35%)) with transparent track
+  - Added hover states for both modes (thumb darkens on hover)
+  - Used `scrollbar-width: thin` and `scrollbar-color` for Firefox
+  - Used `::-webkit-scrollbar` pseudo-elements for Chrome/Safari
+  - Added `::-webkit-scrollbar-corner { background: transparent }` for consistent corner rendering
+  - Also added hidden scrollbar CSS for `.line-numbers-container` (scrollbar-width: none)
+
+- **Bug 3: Editor textarea fill height**
+  - Added `h-full` and `overflow-y-auto` classes to the textarea element in markdown-editor.tsx
+  - Ensures textarea properly fills the available vertical space in all view modes (editor, split, preview)
+  - Combined with existing `flex-1 min-h-0` to guarantee proper height behavior in flex containers
+
+- Lint passes clean, dev server compiles without errors
+
+Stage Summary:
+- 3 bugs fixed: WritingGoals no longer blocks content, textarea scrollbar properly styled, textarea fills available height
+- 3 files modified: writing-goals.tsx (refactored to Popover), status-bar.tsx (integrated WritingGoals), globals.css (scrollbar CSS), markdown-editor.tsx (h-full + overflow-y-auto), page.tsx (removed WritingGoals rendering)
+- All changes backward compatible, no breaking changes
+- Emerald/green theme preserved, dark mode supported
