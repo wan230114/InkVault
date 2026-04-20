@@ -466,15 +466,32 @@ export default function HomePage() {
     []
   );
 
+  // Helper to get the current active textarea, re-querying DOM if ref is stale
+  const getActiveTextarea = useCallback(() => {
+    // Try the stored ref first
+    if (editorRef.current && editorRef.current.isConnected) {
+      return editorRef.current;
+    }
+    // Re-query DOM for the active editor textarea
+    const textarea = document.querySelector(
+      '.editor-textarea textarea'
+    ) as HTMLTextAreaElement | null;
+    if (textarea) {
+      editorRef.current = textarea;
+    }
+    return textarea;
+  }, []);
+
   // Insert markdown link at cursor position in the editor textarea
   const insertAtCursor = useCallback(
     (text: string, cursorOffset?: number) => {
-      const textarea = editorRef.current;
+      const textarea = getActiveTextarea();
       if (!textarea) return;
 
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
-      const value = textarea.value;
+      // Read content from store instead of textarea.value to avoid stale ref issues
+      const value = useEditorStore.getState().activeContent;
       const newValue = value.substring(0, start) + text + value.substring(end);
 
       useEditorStore.getState().setActiveContent(newValue);
@@ -489,7 +506,7 @@ export default function HomePage() {
         textarea.focus();
       });
     },
-    []
+    [getActiveTextarea]
   );
 
   // Insert a markdown image link (from paste/drop)
@@ -951,18 +968,29 @@ export default function HomePage() {
     []
   );
 
-  // Find the textarea after render
+  // Find the textarea after render and keep ref updated
   useEffect(() => {
-    const interval = setInterval(() => {
+    const updateRef = () => {
       const textarea = document.querySelector(
         ".editor-textarea textarea"
       ) as HTMLTextAreaElement | null;
       if (textarea) {
         editorRef.current = textarea;
-        clearInterval(interval);
+        return true;
       }
+      return false;
+    };
+    // Initial find
+    const interval = setInterval(() => {
+      if (updateRef()) clearInterval(interval);
     }, 100);
-    return () => clearInterval(interval);
+    // Keep ref updated on DOM changes (view mode switches, etc.)
+    const observer = new MutationObserver(() => updateRef());
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      clearInterval(interval);
+      observer.disconnect();
+    };
   }, []);
 
   // Determine if we show the welcome screen or editor

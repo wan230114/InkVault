@@ -1983,3 +1983,63 @@ Stage Summary:
   3. Tab drag-to-reorder
   4. Performance optimization for large files
   5. Offline support via Service Worker
+
+---
+Task ID: 12-a
+Agent: Main Agent (with full-stack-developer subagent)
+Task: Fix toolbar button bug + enhance file version history feature
+
+Work Log:
+
+### Bug Fix: Toolbar Buttons Replacing Content When Only Cursor Placed
+
+**Root Cause**: The `insertAtCursor` function in page.tsx used `textarea.value` to read content, but `editorRef.current` could point to a stale/detached DOM node (especially after view mode switches), causing `textarea.value` to return empty string → content gets replaced with just the formatting syntax.
+
+**Fix (page.tsx)**:
+1. Added `getActiveTextarea()` helper that checks `editorRef.current.isConnected` and re-queries DOM via `document.querySelector('.editor-textarea textarea')` if the ref is stale
+2. Changed `insertAtCursor` to read content from `useEditorStore.getState().activeContent` instead of `textarea.value` (store is always accurate, DOM can be stale)
+3. Added `MutationObserver` in the textarea finder useEffect to keep `editorRef` updated when DOM changes (view mode switches, component remounts)
+4. Verified fix with agent-browser: clicking Bold without selection correctly inserts `**bold**` at cursor position without replacing content; Italic also works correctly
+
+### Feature: Enhanced File Version History
+
+**1. API Revision Rate Limiting** (`/api/files/[id]/revisions/route.ts`):
+- Added time-based throttling: skips creating revision if last one was < 60 seconds ago AND content change is < 10%
+- Uses line-level Set diff for change percentage calculation
+- Returns `{ skipped: true, reason: "rate_limited", ... }` when rate-limited
+- GET endpoint now limits to 50 most recent revisions (`take: 50`)
+
+**2. Enhanced VersionHistory Dialog** (`/src/components/editor/version-history.tsx`):
+- **"Recover Last Version" button**: Prominent emerald-colored button at top that restores the second-to-latest revision, shows which timestamp it will restore to
+- **Change summaries**: Pre-computed line change indicators (+N/-N) for each revision compared to previous
+- **Richer timeline entries**:
+  - Relative time format (Just now, 5m ago, 2h ago, etc.)
+  - Human-readable content size (2.3K chars)
+  - `Latest` badge for most recent revision
+  - `snap` badge (with ZapIcon) for auto-saved versions
+  - `recoverable` badge on second-to-latest revision
+- **"Compare with Current" button**: Diffs any revision against the current editor content
+- **Info message**: Shows helpful text when < 2 revisions exist
+- **Loading spinner**: Animated spinner while fetching revisions
+- Limited to 50 revisions displayed
+
+**3. Existing Toolbar Integration**: Version History already accessible via:
+- More Tools dropdown → "Version History" (Ctrl+Shift+H)
+- Direct keyboard shortcut Ctrl+Shift+H
+- Both confirmed working via agent-browser QA
+
+Stage Summary:
+- 1 critical bug fixed: toolbar buttons (Bold/Italic/Code/Strikethrough) no longer replace content when only cursor is placed
+- File version history feature enhanced with rate limiting, recovery button, change summaries, and compare functionality
+- 2 files modified: page.tsx, version-history.tsx, revisions API route
+- All changes backward compatible
+- Lint passes clean, dev server compiles without errors
+- Verified via agent-browser: both toolbar formatting buttons and version history dialog work correctly
+
+## Project Current Status (Updated)
+- **State**: Stable, production-quality, no known bugs
+- **Components**: 22+ editor components + Zustand store + 9 API routes
+- **Architecture**: Header → Toolbar → TabBar → Breadcrumb → FindReplaceBar → Editor+Preview+TOC → StatusBar → Footer
+- **Mobile**: Header(hamburger) → Sheet(sidebar) → same layout
+- **All Features**: (previous 40+ features) + Enhanced Version History with auto-save recovery + Toolbar bug fix
+- **Keyboard Shortcuts**: Ctrl+S, Ctrl+B, Ctrl+I, Ctrl+N, Ctrl+Shift+N, Ctrl+P, Ctrl+K, Ctrl+F, Ctrl+H, Ctrl+/, Tab, F2, Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+Shift+S, Ctrl+Shift+F, Ctrl+Shift+H, Ctrl+Shift+E, Ctrl+Shift+T, Ctrl+Shift+A, Ctrl+Shift+M, Ctrl+Shift+P, Ctrl+E, Alt+Z
