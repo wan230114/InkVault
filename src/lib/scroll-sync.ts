@@ -13,6 +13,7 @@ let _lerpTarget = 0;
 let _lerpActive = false;
 let _lerpElement: HTMLElement | null = null;
 let _lerpRafId: number | null = null;
+let _safetyTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
 export function isSyncing(): boolean {
   return _isSyncing;
@@ -23,7 +24,7 @@ export function setSyncing(val: boolean): void {
 }
 
 /**
- * Cancel any in-progress lerp animation.
+ * Cancel any in-progress lerp animation and safety timeout.
  */
 function cancelLerp() {
   if (_lerpRafId !== null) {
@@ -31,6 +32,10 @@ function cancelLerp() {
     _lerpRafId = null;
   }
   _lerpActive = false;
+  if (_safetyTimeoutId !== null) {
+    clearTimeout(_safetyTimeoutId);
+    _safetyTimeoutId = null;
+  }
 }
 
 /**
@@ -48,7 +53,7 @@ function lerpScroll() {
     _lerpElement.scrollTop = _lerpTarget;
     _lerpActive = false;
     // Release sync lock after animation completes
-    setTimeout(() => { _isSyncing = false; }, 30);
+    _safetyTimeoutId = setTimeout(() => { _isSyncing = false; }, 30);
     return;
   }
 
@@ -62,17 +67,18 @@ function lerpScroll() {
 /**
  * Request a smooth scroll sync from source to target element.
  * Uses lerp animation instead of instant scroll for a much smoother experience.
+ *
+ * Always cancels any in-progress sync and starts fresh — this ensures
+ * rapid scrolling on the editor side isn't silently dropped.
  */
 export function requestSmoothSync(
   sourceEl: HTMLElement,
   targetEl: HTMLElement,
-  direction: 'editor-to-preview' | 'preview-to-editor'
+  _direction: 'editor-to-preview' | 'preview-to-editor'
 ) {
-  if (isSyncing()) return;
-  setSyncing(true);
-
-  // Cancel any in-progress lerp
+  // Always cancel previous animation and safety timeout
   cancelLerp();
+  setSyncing(true);
 
   // Calculate scroll percentage from source
   const maxScrollSource = sourceEl.scrollHeight - sourceEl.clientHeight;
@@ -92,7 +98,7 @@ export function requestSmoothSync(
   _lerpRafId = requestAnimationFrame(lerpScroll);
 
   // Safety timeout: release lock after 500ms regardless
-  setTimeout(() => {
+  _safetyTimeoutId = setTimeout(() => {
     cancelLerp();
     _isSyncing = false;
   }, 500);

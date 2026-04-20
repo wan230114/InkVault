@@ -34,13 +34,14 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
     }
 
     // Sync scroll to preview using smooth lerp
-    if (!syncScroll || isSyncing()) return;
+    if (!syncScroll) return;
 
     const editor = textareaRef.current;
     if (!editor) return;
 
     const previewEl = document.querySelector(".markdown-preview") as HTMLDivElement | null;
     if (previewEl) {
+      // requestSmoothSync cancels any in-progress animation and starts fresh
       requestSmoothSync(editor, previewEl, 'editor-to-preview');
     }
   }, [syncScroll]);
@@ -289,12 +290,20 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   }, []);
 
   return (
-    <div ref={editorWrapperRef} className="relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+    <div ref={editorWrapperRef} className="relative flex h-full min-h-0 min-w-0 flex-1 w-full overflow-hidden">
       {/* Line numbers */}
       <div
         ref={lineNumbersRef}
-        className="line-numbers-container flex-shrink-0 w-14 bg-muted/50 border-r overflow-hidden text-right pr-3 select-none text-sm font-mono transition-colors duration-200"
-        style={{ fontVariantNumeric: "tabular-nums", lineHeight: "24px", paddingTop: "12px", paddingBottom: "12px", fontSize: "14px" }}
+        className="line-numbers-container flex-shrink-0 w-14 bg-muted/50 border-r overflow-hidden text-right pr-3 select-none font-mono transition-colors duration-200"
+        style={{
+          fontVariantNumeric: "tabular-nums",
+          lineHeight: "24px",
+          paddingTop: "12px",
+          paddingBottom: "12px",
+          fontSize: "14px",
+          fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
+          letterSpacing: "normal",
+        }}
       >
         {Array.from({ length: lineCount }, (_, i) => (
           <div
@@ -325,7 +334,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         onDrop={handleDrop}
         onKeyDown={handleKeyDown}
         className={cn(
-          "flex-1 min-h-0 h-full resize-none bg-transparent font-mono focus:outline-none border-none overflow-y-auto",
+          "flex-1 min-w-0 min-h-0 h-full w-full resize-none bg-transparent font-mono focus:outline-none border-none overflow-y-auto",
           "placeholder:text-muted-foreground/50",
           !selectedFileId && "text-muted-foreground",
           "focus:border-l-2 focus:border-l-emerald-500/60",
@@ -335,6 +344,8 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
           padding: "12px",
           lineHeight: "24px",
           fontSize: "14px",
+          fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
+          letterSpacing: "normal",
           backgroundImage: "repeating-linear-gradient(transparent, transparent 24px, oklch(0.7 0 0 / 6%) 24px, oklch(0.7 0 0 / 6%) 24px)",
           backgroundSize: "100% 24px",
           ...(wordWrap ? { overflowWrap: "break-word" } : {}),

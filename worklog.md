@@ -1833,3 +1833,153 @@ Stage Summary:
 - **Key Features**: File tree CRUD, tab management, markdown editing with live preview, 3 view modes, image paste/drop, smart attachments, command palette, find & replace, full-text search, AI assistant, table wizard, writing statistics, snippet templates, zen mode, image lightbox, notification center, version history, export dialog, writing goals, shortcuts dialog, import/export, TOC, breadcrumb, mobile sidebar, scroll sync, code copy, heading anchors, undo/redo history, custom themes, mermaid diagrams, emoji picker, floating toolbar, minimap, drag & drop import, preview context menu, print preview, file tags, star/favorites
 - **Keyboard Shortcuts**: 22 shortcuts
 - **Known Issues**: 2 ESLint parser false positives (not affecting functionality)
+---
+Task ID: 8
+Agent: full-stack-developer subagent
+Task: Fix editor width and split view resize bugs
+
+Work Log:
+- Analyzed layout structure in page.tsx around ResizablePanelGroup/ResizablePanel components
+- Analyzed markdown-editor.tsx wrapper div for width constraints
+- Analyzed typewriter-mode.tsx wrapper for width constraints
+- Identified root causes:
+  1. Flex containers in page.tsx (lines 1124, 1150, 1152) missing `w-full min-w-0` causing editor-only mode to not fill full width
+  2. Split view ResizablePanel minSize={20} on both editor and preview panels limited max drag to 80%, making resize feel "stuck"
+  3. Outer editor ResizablePanel (line 1074) missing minSize, allowing sidebar to crush editor
+  4. MarkdownEditor wrapper and textarea missing explicit `w-full min-w-0`
+  5. TypewriterMode active wrapper missing `w-full`
+- Applied fixes:
+  1. page.tsx line 1124: Added `w-full min-w-0` to flex-col content container
+  2. page.tsx line 1150: Added `w-full min-w-0` to flex row view mode container
+  3. page.tsx line 1152: Added `w-full min-w-0` to editor-only mode wrapper div
+  4. page.tsx line 1172: Changed editor panel from `minSize={20}` to `minSize={15} maxSize={85}`
+  5. page.tsx line 1173: Added `w-full` to split view editor inner div
+  6. page.tsx line 1181: Changed preview panel from `minSize={20}` to `minSize={15} maxSize={85}`
+  7. page.tsx line 1074: Added `minSize={45}` to outer editor ResizablePanel
+  8. markdown-editor.tsx line 292: Added `w-full` to editor wrapper div
+  9. markdown-editor.tsx line 328: Added `min-w-0 w-full` to textarea element
+  10. typewriter-mode.tsx line 71: Added `w-full` to active typewriter mode wrapper
+- Verified lint passes clean with `bun run lint`
+- Verified dev server compiles without errors
+
+Stage Summary:
+- Bug 1 fixed: Editor-only mode now fills 100% available width via `w-full min-w-0` on all flex containers
+- Bug 2 fixed: Split view resize handle now allows dragging from 15% to 85% (previously limited to 20%-80%)
+- Outer editor panel protected with minSize={45} to prevent sidebar from crushing it
+- 3 files modified: page.tsx, markdown-editor.tsx, typewriter-mode.tsx
+- All changes are CSS/layout only - no feature logic changed
+- Lint passes clean, dev server compiles without errors
+
+---
+Task ID: 9
+Agent: full-stack-developer subagent
+Task: Fix sync scrolling, line numbers alignment, preview scroll, undo/redo, view mode
+
+Work Log:
+- Bug 1 (Sync scrolling): Rewrote scroll-sync.ts to fix scroll synchronization between editor and preview
+  - Removed early return guard `if (isSyncing()) return` from `requestSmoothSync` that was dropping scroll events during rapid scrolling
+  - Added `_safetyTimeoutId` tracking to properly cancel stale safety timeouts via `cancelLerp()`
+  - Now always cancels any in-progress lerp animation and starts fresh when a new sync request comes in
+  - Editor's `handleScroll` no longer checks `isSyncing()` before calling `requestSmoothSync` — ensures rapid editor scrolling isn't silently dropped
+  - Preview's `handleScroll` still checks `isSyncing()` to prevent reverse sync loops (programmatic scrolls from editor→preview shouldn't trigger preview→editor sync)
+
+- Bug 2 (Line numbers alignment): Ensured exact font metrics match between line numbers and textarea
+  - Added explicit `fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"` to both line numbers container and textarea inline styles
+  - Added explicit `letterSpacing: "normal"` to both elements to prevent any browser default differences
+  - Removed `text-sm` class from line numbers container (was setting font-size via class, now set purely via inline style for consistency)
+  - Both elements now share identical: fontSize (14px), lineHeight (24px), paddingTop (12px), fontFamily, letterSpacing
+
+- Bug 3 (Preview scroll): Fixed preview panel height chain in page.tsx
+  - Added `h-full` to the split view preview wrapper div (`div.flex-1.min-w-0.animate-view-mode-enter.relative`) to ensure proper height constraint propagation through the ContextMenu > MarkdownPreview > scrolling div chain
+  - Removed `overflow-hidden` from the preview-only mode wrapper (was `flex-1 min-w-0 h-full overflow-hidden`, now `flex-1 min-w-0 h-full`) to ensure the inner `.markdown-preview.overflow-y-auto` div can properly scroll
+  - Confirmed `.preview-fade-top` and `.preview-fade-bottom` overlays already have `pointer-events: none` in globals.css
+
+- Bug 4 (Undo/Redo buttons): Already implemented in toolbar from Task 11-a, enhanced with disabled state
+  - Added `disabled` prop to `ToolbarButtonProps` interface
+  - Added `disabled={disabled}` to Button and `disabled && "opacity-40 pointer-events-none"` to className
+  - Added `fileHistory` and `historyIndex` to the store destructuring in EditorToolbar
+  - Wired disabled state: Undo disabled when no file selected, no history, or historyIndex <= 0; Redo disabled when no file selected, no history, or historyIndex >= length - 1
+
+- Bug 5 (View mode switching): Already implemented from Task 5-a, verified working
+  - Toolbar has 3-button toggle group (Editor/Split/Preview) with icons visible on mobile, icons+labels on sm+
+  - Mobile split view has dedicated Editor/Preview panel toggle bar
+  - Ctrl+P keyboard shortcut cycles through modes
+
+- Ran `bun run lint` — passes clean with no errors
+- Checked dev.log — ✓ Compiled, no runtime errors, GET / 200
+
+Stage Summary:
+- 3 bugs fixed: sync scrolling (scroll-sync.ts + markdown-editor.tsx), line numbers alignment (markdown-editor.tsx), preview scrolling (page.tsx)
+- 1 enhancement: undo/redo toolbar buttons now show disabled state when no history available
+- 1 verification: view mode toggle already works on mobile (icons visible on small screens)
+- Files modified: src/lib/scroll-sync.ts, src/components/editor/markdown-editor.tsx, src/components/editor/editor-toolbar.tsx, src/app/page.tsx
+- Lint passes clean, dev server compiles without errors
+---
+Task ID: 12
+Agent: Main Agent
+Task: Critical build error fix + layout bug fixes + feature enhancements
+
+Work Log:
+- **CRITICAL: Fixed build error** - page.tsx had parsing error "Expression expected" at ResizablePanelGroup closing tag
+  - Root cause 1: Missing `</div>` closing tag for `<div className="flex flex-col h-full">` (line 1081)
+  - Root cause 2: status-bar.tsx had malformed JSX comment `{/* Word count goal progress bar *}` (missing `*/`)
+  - Root cause 3: Missing `EyeIcon` import in page.tsx
+  - All three fixes resolved the build error; `next build` and `bun run lint` pass clean
+
+- **Bug Fix 1: Editor mode width not filling full width** (Task 8 - full-stack-developer subagent)
+  - Added `w-full min-w-0` to flex-col content container and flex-row view mode container in page.tsx
+  - Added `w-full min-w-0` to editor-only wrapper div and split-view editor inner div
+  - Added `w-full` to markdown-editor.tsx editor wrapper and textarea
+  - Added `w-full` to typewriter-mode.tsx active mode wrapper
+  - Added `minSize={45}` to outer editor ResizablePanel
+
+- **Bug Fix 2: Split view resize limited** (Task 8)
+  - Changed split view editor panel: `minSize={20}` → `minSize={15} maxSize={85}`
+  - Changed split view preview panel: `minSize={20}` → `minSize={15} maxSize={85}`
+
+- **Bug Fix 3: Sync scrolling broken** (Task 9 - full-stack-developer subagent)
+  - Fixed scroll-sync.ts: removed early return guard in `requestSmoothSync()` that dropped scroll events during rapid scrolling
+  - Added proper safety timeout tracking to prevent stale timeouts
+  - Editor scroll handler no longer checks `isSyncing()` while preview handler still does (prevents reverse loops)
+
+- **Bug Fix 4: Line numbers not horizontally aligned** (Task 9)
+  - Added identical `fontFamily` and `letterSpacing: "normal"` inline styles to both line numbers and textarea
+  - Removed `text-sm` class from line numbers, now purely inline-styled
+  - Both elements now share: fontSize=14px, lineHeight=24px, paddingTop=12px, same fontFamily
+
+- **Bug Fix 5: Preview window can't scroll** (Task 9)
+  - Added `h-full` to split view preview wrapper div in page.tsx
+  - Removed `overflow-hidden` from preview-only mode wrapper
+
+- **Feature Enhancement: Undo/Redo buttons** (Task 9)
+  - Added `disabled` prop to ToolbarButton component with `opacity-40 pointer-events-none` styling
+  - Wired fileHistory/historyIndex from store to show disabled state when no history available
+
+- **Feature Enhancement: View mode toggle** (Task 9)
+  - Verified existing implementation: 3-button toggle (Editor/Split/Preview) with icons always visible, labels on sm+ screens
+  - Mobile has dedicated Editor/Preview panel toggle in split view
+  - Ctrl+P cycles through modes
+
+- Modified package.json dev script: `next dev -p 3000 -H 0.0.0.0 --webpack` for better compatibility in sandbox environment
+
+Stage Summary:
+- 3 build errors fixed (missing closing div, malformed comment, missing import)
+- 5 layout/UX bugs fixed (editor width, resize limits, sync scroll, line numbers, preview scroll)
+- 2 feature enhancements (undo/redo disabled state, view mode toggle verified)
+- Files modified: page.tsx, status-bar.tsx, markdown-editor.tsx, typewriter-mode.tsx, scroll-sync.ts, editor-toolbar.tsx
+- `bun run lint` passes clean, `next build` succeeds
+- Total components: 22+ editor components + Zustand store + 9 API routes
+
+## Project Current Status
+- **State**: Build passing, lint clean, all reported bugs fixed
+- **Components**: 22+ editor components + Zustand store + 9 API routes
+- **Architecture**: Header → Toolbar → TabBar → Breadcrumb → FindReplaceBar → Editor+Preview+TOC → StatusBar → Footer
+- **Mobile**: Header(hamburger) → Sheet(sidebar) → same layout with panel toggle
+- **All Features**: File tree CRUD, tab management, markdown editing with live preview (3 modes), image paste/drop, smart attachment management, command palette, find & replace, writing statistics, image lightbox, keyboard shortcuts, import/export, TOC, breadcrumb, mobile sidebar, scroll sync, code copy, heading anchors, external links, delete confirmation, cursor tracking, F2 rename, auto-save, dark/light theme, undo/redo history, drag & drop import, preview context menu, zen mode, snippets, full-text search, star/favorites, AI assistant, emoji picker, print preview, export dialog, file tags, table wizard, typewriter mode, minimap, theme selector, writing goals, notification center
+- **Keyboard Shortcuts**: Ctrl+S, Ctrl+B, Ctrl+I, Ctrl+N, Ctrl+Shift+N, Ctrl+P, Ctrl+K, Ctrl+F, Ctrl+H, Ctrl+/, Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+Shift+S, Ctrl+Shift+F, Tab, F2
+- **Next Priority Items**:
+  1. Collaborative editing via WebSocket
+  2. Version history / file revision snapshots
+  3. Tab drag-to-reorder
+  4. Performance optimization for large files
+  5. Offline support via Service Worker

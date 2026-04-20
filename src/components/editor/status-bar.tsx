@@ -190,7 +190,7 @@ export default function StatusBar({
           </span>
         </div>
       </div>
-      {/* Word count goal progress bar */
+      {/* Word count goal progress bar */}
       <div className="h-[3px] bg-muted/40 w-full">
         <div
           className={cn(

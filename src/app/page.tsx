@@ -62,6 +62,7 @@ import {
   FolderIcon,
   ChevronRightIcon,
   FileTextIcon,
+  EyeIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -1070,7 +1071,7 @@ export default function HomePage() {
           )}
 
           {/* Editor Area */}
-          <ResizablePanel defaultSize={sidebarOpen && !isMobile && !zenMode ? 80 : 100} className="overflow-hidden">
+          <ResizablePanel defaultSize={sidebarOpen && !isMobile && !zenMode ? 80 : 100} minSize={45} className="overflow-hidden">
             {showWelcome ? (
               /* Welcome screen when no file selected */
               <WelcomeScreen
@@ -1120,7 +1121,7 @@ export default function HomePage() {
                 />
 
                 {/* Editor + Preview + AI Assistant */}
-                <div className="flex-1 min-h-0 overflow-hidden flex flex-col" key={editorFadeKey}>
+                <div className="flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col w-full" key={editorFadeKey}>
                   {/* Mobile panel toggle - shown when in split view on mobile */}
                   {isMobile && viewMode === "split" && (
                     <div className="mobile-panel-toggle">
@@ -1146,9 +1147,9 @@ export default function HomePage() {
                       </button>
                     </div>
                   )}
-                  <div className="flex-1 min-h-0 overflow-hidden flex">
+                  <div className="flex-1 min-w-0 min-h-0 overflow-hidden flex w-full">
                   {viewMode === "editor" && (
-                    <div className="h-full min-h-0 flex-1 flex editor-textarea animate-view-mode-enter">
+                    <div className="h-full min-h-0 flex-1 min-w-0 flex w-full editor-textarea animate-view-mode-enter">
                       <TypewriterMode>
                         <MarkdownEditor onInsertLink={handleInsertLink} />
                       </TypewriterMode>
@@ -1158,7 +1159,7 @@ export default function HomePage() {
                   {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
                   {viewMode === "preview" && (
                     <div className="h-full flex-1 flex relative">
-                      <div className="flex-1 min-w-0 h-full overflow-hidden animate-view-mode-enter">
+                      <div className="flex-1 min-w-0 h-full animate-view-mode-enter">
                         <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
                           <MarkdownPreview onImageClick={handleImageClick} />
                         </PreviewContextMenu>
@@ -1168,8 +1169,8 @@ export default function HomePage() {
                   )}
                   {viewMode === "split" && !isMobile && (
                     <ResizablePanelGroup direction="horizontal">
-                      <ResizablePanel defaultSize={50} minSize={20}>
-                        <div className="h-full min-h-0 border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-view-mode-enter flex">
+                      <ResizablePanel defaultSize={50} minSize={15} maxSize={85}>
+                        <div className="h-full min-h-0 w-full border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-view-mode-enter flex">
                           <TypewriterMode>
                             <MarkdownEditor onInsertLink={handleInsertLink} />
                           </TypewriterMode>
@@ -1177,9 +1178,9 @@ export default function HomePage() {
                         </div>
                       </ResizablePanel>
                       <ResizableHandle withHandle className="bg-emerald-500/30 hover:bg-emerald-500/60 transition-colors duration-200 after:bg-emerald-500/40 after:hover:bg-emerald-500/70" />
-                      <ResizablePanel defaultSize={50} minSize={20}>
+                      <ResizablePanel defaultSize={50} minSize={15} maxSize={85}>
                         <div className="h-full flex border-l border-border/60">
-                          <div className="flex-1 min-w-0 animate-view-mode-enter relative">
+                          <div className="flex-1 min-w-0 h-full animate-view-mode-enter relative">
                             <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
                               <MarkdownPreview onImageClick={handleImageClick} />
                             </PreviewContextMenu>
@@ -1226,6 +1227,7 @@ export default function HomePage() {
                   />
                 )}
               </div>
+            </div>
             )}
           </ResizablePanel>
         </ResizablePanelGroup>

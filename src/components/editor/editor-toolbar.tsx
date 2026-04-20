@@ -101,18 +101,21 @@ interface ToolbarButtonProps {
   shortcut?: string;
   onClick: () => void;
   active?: boolean;
+  disabled?: boolean;
 }
 
-function ToolbarButton({ icon, label, shortcut, onClick, active }: ToolbarButtonProps) {
+function ToolbarButton({ icon, label, shortcut, onClick, active, disabled }: ToolbarButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           variant="ghost"
           size="icon"
+          disabled={disabled}
           className={cn(
             "h-7 w-7 toolbar-btn hover:bg-accent/80 hover:scale-105 active:scale-95 transition-all duration-150",
-            active && "bg-accent text-accent-foreground"
+            active && "bg-accent text-accent-foreground",
+            disabled && "opacity-40 pointer-events-none"
           )}
           onClick={onClick}
         >
@@ -159,6 +162,8 @@ export default function EditorToolbar({
     files,
     isDirty,
     saveContent,
+    fileHistory,
+    historyIndex,
     viewMode,
     setViewMode,
     sidebarOpen,
@@ -370,6 +375,7 @@ export default function EditorToolbar({
         icon={<Undo2Icon className="h-3.5 w-3.5" />}
         label="Undo"
         shortcut="Ctrl+Z"
+        disabled={!selectedFileId || fileHistory.length === 0 || historyIndex <= 0}
         onClick={() => {
           const store = useEditorStore.getState();
           if (store.selectedFileId && store.fileHistory.length > 0 && store.historyIndex > 0) {
@@ -381,6 +387,7 @@ export default function EditorToolbar({
         icon={<Redo2Icon className="h-3.5 w-3.5" />}
         label="Redo"
         shortcut="Ctrl+Shift+Z"
+        disabled={!selectedFileId || fileHistory.length === 0 || historyIndex >= fileHistory.length - 1}
         onClick={() => {
           const store = useEditorStore.getState();
           if (store.selectedFileId && store.fileHistory.length > 0 && store.historyIndex < store.fileHistory.length - 1) {
