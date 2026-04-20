@@ -533,15 +533,30 @@ export default function HomePage() {
         return;
       }
 
+      let successCount = 0;
       for (const file of Array.from(filesList)) {
         if (file.type.startsWith("image/")) {
-          const mdLink = await useEditorStore
-            .getState()
-            .uploadAttachment(currentSelectedFileId, file);
-          if (mdLink) {
-            insertAtCursor(`\n${mdLink}\n`);
+          try {
+            const mdLink = await useEditorStore
+              .getState()
+              .uploadAttachment(currentSelectedFileId, file);
+            if (mdLink) {
+              insertAtCursor(`\n${mdLink}\n`);
+              successCount++;
+            } else {
+              toast.error(`Failed to upload "${file.name}"`);
+            }
+          } catch (err) {
+            console.error("Image upload failed:", err);
+            toast.error(`Failed to upload "${file.name}"`);
           }
+        } else {
+          toast.error(`Only image files are supported (got ${file.type || "unknown type"})`);
         }
+      }
+
+      if (successCount > 0) {
+        toast.success(`Uploaded ${successCount} image${successCount > 1 ? "s" : ""}`);
       }
 
       // Reset input

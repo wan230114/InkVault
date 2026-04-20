@@ -135,12 +135,25 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         if (item.type.startsWith("image/")) {
           e.preventDefault();
           const file = item.getAsFile();
-          if (file && selectedFileId) {
+          if (!file) continue;
+          if (!selectedFileId) {
+            const { toast } = await import("sonner");
+            toast.error("Please select a file first before pasting an image");
+            break;
+          }
+          try {
             const store = useEditorStore.getState();
             const mdLink = await store.uploadAttachment(selectedFileId, file);
             if (mdLink) {
               onInsertLink(mdLink);
+            } else {
+              const { toast } = await import("sonner");
+              toast.error("Failed to upload image");
             }
+          } catch (err) {
+            console.error("Image paste failed:", err);
+            const { toast } = await import("sonner");
+            toast.error("Failed to upload image");
           }
           break;
         }
@@ -155,15 +168,29 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       const files = e.dataTransfer?.files;
       if (!files || files.length === 0) return;
 
+      let hasImage = false;
       for (const file of Array.from(files)) {
         if (file.type.startsWith("image/")) {
+          hasImage = true;
           e.preventDefault();
-          if (selectedFileId) {
+          if (!selectedFileId) {
+            const { toast } = await import("sonner");
+            toast.error("Please select a file first before dropping an image");
+            break;
+          }
+          try {
             const store = useEditorStore.getState();
             const mdLink = await store.uploadAttachment(selectedFileId, file);
             if (mdLink) {
               onInsertLink(mdLink);
+            } else {
+              const { toast } = await import("sonner");
+              toast.error("Failed to upload image");
             }
+          } catch (err) {
+            console.error("Image drop failed:", err);
+            const { toast } = await import("sonner");
+            toast.error("Failed to upload image");
           }
           break;
         }
