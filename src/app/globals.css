@@ -910,3 +910,300 @@ button svg {
     color: #666;
   }
 }
+
+/* ========================================
+ * MDXEditor Rich Editor Styling
+ * ======================================== */
+
+/* MDXEditor dark mode accent color overrides */
+.dark .mdxeditor {
+  --accentColor: oklch(0.6 0.15 160);
+  --accentSoft: oklch(0.6 0.15 160 / 0.15);
+}
+
+.mdxeditor {
+  font-family: inherit;
+}
+
+/* Rich editor wrapper - ensure full height */
+.rich-editor-wrapper {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Rich editor content area */
+.rich-editor-content {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* Make the editor content area fill available space */
+.rich-editor-content [data-lexical-editor] {
+  min-height: 100%;
+  padding: 1rem 2rem;
+}
+
+.rich-editor-content [class*="_rootContentWrapper_"] {
+  flex: 1;
+  min-height: 100%;
+}
+
+/* Rich editor document styling - clean document look */
+.rich-editor-content [data-lexical-editor] h1 {
+  font-size: 1.875rem;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+
+.rich-editor-content [data-lexical-editor] h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+
+.rich-editor-content [data-lexical-editor] h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  letter-spacing: -0.025em;
+  line-height: 1.4;
+}
+
+.rich-editor-content [data-lexical-editor] h4,
+.rich-editor-content [data-lexical-editor] h5,
+.rich-editor-content [data-lexical-editor] h6 {
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  line-height: 1.4;
+}
+
+.rich-editor-content [data-lexical-editor] p {
+  margin: 0.75rem 0;
+}
+
+.rich-editor-content [data-lexical-editor] ul,
+.rich-editor-content [data-lexical-editor] ol {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+.rich-editor-content [data-lexical-editor] li {
+  margin: 0.25rem 0;
+}
+
+.rich-editor-content [data-lexical-editor] blockquote {
+  margin: 1rem 0;
+  padding: 0.75rem 1.25rem;
+  border-left: 4px solid oklch(0.55 0.15 155);
+  background: oklch(0.55 0.15 155 / 5%);
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.dark .rich-editor-content [data-lexical-editor] blockquote {
+  background: oklch(0.55 0.15 155 / 8%);
+}
+
+.rich-editor-content [data-lexical-editor] hr {
+  margin: 1.5rem 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.rich-editor-content [data-lexical-editor] a {
+  color: oklch(0.55 0.15 155);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rich-editor-content [data-lexical-editor] a:hover {
+  color: oklch(0.5 0.15 155);
+}
+
+.dark .rich-editor-content [data-lexical-editor] a {
+  color: oklch(0.65 0.15 155);
+}
+
+/* Rich editor code block */
+.rich-editor-content [data-lexical-editor] code {
+  background: var(--muted);
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.rich-editor-content [data-lexical-editor] pre {
+  background: oklch(0.97 0.002 155);
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.dark .rich-editor-content [data-lexical-editor] pre {
+  background: oklch(0.16 0.005 155);
+}
+
+.rich-editor-content [data-lexical-editor] pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.8125rem;
+}
+
+/* Rich editor toolbar styling */
+.rich-editor-content [class*="_toolbarRoot_"],
+.rich-editor-content [class*="_toolbarContent_"] {
+  border-bottom: 1px solid var(--border);
+  background: oklch(0.98 0 0);
+  gap: 2px;
+}
+
+.dark .rich-editor-content [class*="_toolbarRoot_"],
+.dark .rich-editor-content [class*="_toolbarContent_"] {
+  background: oklch(0.15 0.005 155);
+  border-bottom-color: oklch(1 0 0 / 10%);
+}
+
+/* Rich editor toolbar buttons */
+.rich-editor-content [class*="_toolbarButton_"] {
+  border-radius: 6px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.rich-editor-content [class*="_toolbarButton_"]:hover {
+  background: var(--accent);
+  transform: translateY(-0.5px);
+}
+
+.rich-editor-content [class*="_toolbarButton_"]:active {
+  transform: translateY(0);
+}
+
+/* Block type select dropdown */
+.rich-editor-content [class*="_toolbarSelect_"] {
+  border-radius: 6px;
+  min-height: 28px;
+}
+
+/* Diff source toggle styling */
+.rich-editor-content [class*="_diffSourceToggleWrapper_"] button {
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.rich-editor-content [class*="_diffSourceToggleWrapper_"] button:hover {
+  background: var(--accent);
+}
+
+/* Source mode textarea */
+.rich-editor-content [class*="_diffSourceEditor_"] textarea {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  background: transparent;
+  color: var(--foreground);
+}
+
+/* Rich editor table styling */
+.rich-editor-content [data-lexical-editor] table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.rich-editor-content [data-lexical-editor] th,
+.rich-editor-content [data-lexical-editor] td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.rich-editor-content [data-lexical-editor] th {
+  background: var(--muted);
+  font-weight: 600;
+}
+
+/* Rich editor image styling */
+.rich-editor-content [data-lexical-editor] img {
+  max-width: 100%;
+  border-radius: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+/* Rich editor check list */
+.rich-editor-content [data-lexical-editor] [class*="_listItemChecked_"] {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* Placeholder text */
+.rich-editor-content [data-lexical-editor][data-placeholder]::after {
+  color: oklch(0.7 0 0);
+  font-style: italic;
+}
+
+.dark .rich-editor-content [data-lexical-editor][data-placeholder]::after {
+  color: oklch(0.5 0 0);
+}
+
+/* Rich editor scrollbar - match app scrollbar */
+.rich-editor-wrapper {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.65 0 0 / 20%) transparent;
+}
+
+.rich-editor-wrapper::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.rich-editor-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.rich-editor-wrapper::-webkit-scrollbar-thumb {
+  background: oklch(0.65 0 0 / 20%);
+  border-radius: 4px;
+}
+
+.rich-editor-wrapper::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.55 0 0 / 40%);
+}
+
+.dark .rich-editor-wrapper {
+  scrollbar-color: oklch(0.5 0 0 / 25%) transparent;
+}
+
+.dark .rich-editor-wrapper::-webkit-scrollbar-thumb {
+  background: oklch(0.5 0 0 / 25%);
+}
+
+.dark .rich-editor-wrapper::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.5 0 0 / 40%);
+}
+
+/* Responsive: reduce padding on mobile */
+@media (max-width: 767px) {
+  .rich-editor-content [data-lexical-editor] {
+    padding: 0.75rem 1rem;
+  }
+}

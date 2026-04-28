@@ -35,7 +35,7 @@ export function isSyncSource(_direction: string): boolean {
  * Acquires a brief lock so the programmatic scroll on the target doesn't
  * trigger a reverse sync.
  */
-export function syncScroll(
+export function syncScrollTo(
   sourceEl: HTMLElement,
   targetEl: HTMLElement
 ) {

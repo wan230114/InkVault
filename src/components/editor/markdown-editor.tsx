@@ -4,7 +4,7 @@ import React, { useCallback, useRef, useEffect, useState } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
 import { Loader2Icon, BoldIcon, ItalicIcon, CodeIcon, Link2Icon, HeadingIcon, ListIcon, FileTextIcon } from "lucide-react";
-import { isSyncing, syncScroll } from "@/lib/scroll-sync";
+import { isSyncing, syncScrollTo } from "@/lib/scroll-sync";
 
 interface MarkdownEditorProps {
   onInsertLink: (link: string) => void;
@@ -44,7 +44,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
 
     const previewEl = document.querySelector(".markdown-preview") as HTMLDivElement | null;
     if (previewEl) {
-      syncScroll(editor, previewEl);
+      syncScrollTo(editor, previewEl);
     }
   }, [syncScroll]);
 

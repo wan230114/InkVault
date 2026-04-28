@@ -7,17 +7,47 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const revisions = await db.fileRevision.findMany({
-      where: { fileId: id },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-      select: {
-        id: true,
-        content: true,
-        createdAt: true,
-      },
+    const { searchParams } = new URL(request.url);
+
+    // Time filtering: `since` as ISO date string or timestamp
+    const since = searchParams.get("since");
+    // Pagination: `limit` (default 30, max 100), `offset` (default 0)
+    const limitParam = searchParams.get("limit");
+    const offsetParam = searchParams.get("offset");
+    const limit = Math.min(Math.max(parseInt(limitParam || "30", 10) || 30, 1), 100);
+    const offset = Math.max(parseInt(offsetParam || "0", 10) || 0, 0);
+
+    // Build the where clause
+    const where: Record<string, unknown> = { fileId: id };
+    if (since) {
+      const sinceDate = new Date(since);
+      if (!isNaN(sinceDate.getTime())) {
+        where.createdAt = { gte: sinceDate };
+      }
+    }
+
+    const [revisions, total] = await Promise.all([
+      db.fileRevision.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        skip: offset,
+        select: {
+          id: true,
+          content: true,
+          createdAt: true,
+        },
+      }),
+      db.fileRevision.count({ where }),
+    ]);
+
+    return NextResponse.json({
+      data: revisions,
+      total,
+      limit,
+      offset,
+      hasMore: offset + revisions.length < total,
     });
-    return NextResponse.json(revisions);
   } catch (error) {
     console.error("Failed to fetch revisions:", error);
     return NextResponse.json({ error: "Failed to fetch revisions" }, { status: 500 });

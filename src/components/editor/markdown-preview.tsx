@@ -10,7 +10,7 @@ import { useTheme } from "next-themes";
 import { CheckIcon, CopyIcon, ExternalLinkIcon, ArrowUpIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MermaidRenderer from "@/components/editor/mermaid-renderer";
-import { isSyncing, syncScroll } from "@/lib/scroll-sync";
+import { isSyncing, syncScrollTo } from "@/lib/scroll-sync";
 
 // Parse headings to generate IDs
 function useHeadingIds(content: string) {
@@ -404,7 +404,7 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
         return;
       }
 
-      syncScroll(preview, editor);
+      syncScrollTo(preview, editor);
     },
     [syncScroll]
   );

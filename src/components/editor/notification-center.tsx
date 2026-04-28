@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useEditorStore, type Notification } from "@/store/editor-store";
 import {
   Popover,
@@ -17,7 +17,10 @@ import {
   TrashIcon,
   PencilIcon,
   FolderInputIcon,
+  ClockIcon,
 } from "lucide-react";
+
+type NotificationTimeFilter = "recent" | "today" | "week" | "all";
 
 function getRelativeTime(timestamp: number): string {
   const now = Date.now();
@@ -68,11 +71,67 @@ function getNotificationColor(type: Notification["type"]): string {
   }
 }
 
+const NOTIFICATION_FILTERS: { key: NotificationTimeFilter; label: string }[] = [
+  { key: "recent", label: "Recent" },
+  { key: "today", label: "Today" },
+  { key: "week", label: "This Week" },
+  { key: "all", label: "All" },
+];
+
+function filterNotificationsByTime(
+  notifications: Notification[],
+  filter: NotificationTimeFilter
+): Notification[] {
+  const now = Date.now();
+  switch (filter) {
+    case "recent":
+      // Last 1 hour
+      return notifications.filter((n) => now - n.timestamp < 60 * 60 * 1000);
+    case "today": {
+      // Since start of today
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      return notifications.filter((n) => n.timestamp >= startOfDay.getTime());
+    }
+    case "week": {
+      // Since start of week (Sunday)
+      const startOfWeek = new Date();
+      startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
+      startOfWeek.setHours(0, 0, 0, 0);
+      return notifications.filter((n) => n.timestamp >= startOfWeek.getTime());
+    }
+    case "all":
+    default:
+      return notifications;
+  }
+}
+
 export default function NotificationCenter() {
   const { notifications, clearNotifications, selectFile } = useEditorStore();
   const [open, setOpen] = useState(false);
   const [lastSeenCount, setLastSeenCount] = useState(0);
+  const [timeFilter, setTimeFilter] = useState<NotificationTimeFilter>("all");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Filter notifications based on the selected time filter
+  const filteredNotifications = useMemo(
+    () => filterNotificationsByTime(notifications, timeFilter),
+    [notifications, timeFilter]
+  );
+
+  // Compute counts for each filter tab
+  const filterCounts = useMemo(() => {
+    const counts: Record<NotificationTimeFilter, number> = {
+      recent: 0,
+      today: 0,
+      week: 0,
+      all: 0,
+    };
+    for (const key of NOTIFICATION_FILTERS.map((f) => f.key)) {
+      counts[key] = filterNotificationsByTime(notifications, key).length;
+    }
+    return counts;
+  }, [notifications]);
 
   // Unread count = new notifications since last time popover was opened
   const unreadCount = Math.max(0, notifications.length - lastSeenCount);
@@ -89,7 +148,6 @@ export default function NotificationCenter() {
   const prevLenRef = useRef(0);
   useEffect(() => {
     if (notifications.length > prevLenRef.current) {
-      // New notification arrived - set a timer to dismiss the badge
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         setLastSeenCount(notifications.length);
@@ -109,7 +167,7 @@ export default function NotificationCenter() {
     }
   };
 
-  const hasNotifications = notifications.length > 0;
+  const hasNotifications = filteredNotifications.length > 0;
   const showBadge = unreadCount > 0;
 
   return (
@@ -133,13 +191,13 @@ export default function NotificationCenter() {
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <BellIcon className="h-4 w-4 text-emerald-500" />
             Notifications
-            {hasNotifications && (
+            {notifications.length > 0 && (
               <span className="text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded-full">
                 {notifications.length}
               </span>
             )}
           </h3>
-          {hasNotifications && (
+          {notifications.length > 0 && (
             <Button
               variant="ghost"
               size="sm"
@@ -153,10 +211,46 @@ export default function NotificationCenter() {
             </Button>
           )}
         </div>
+
+        {/* Time Filter Tabs */}
+        <div className="flex items-center gap-1 px-2 py-1.5 border-b bg-muted/20">
+          <ClockIcon className="h-3 w-3 text-muted-foreground shrink-0" />
+          {NOTIFICATION_FILTERS.map((f) => {
+            const isActive = timeFilter === f.key;
+            const count = filterCounts[f.key];
+            return (
+              <button
+                key={f.key}
+                className={cn(
+                  "text-[11px] px-2 py-1 rounded-md transition-colors font-medium flex items-center gap-1",
+                  isActive
+                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                )}
+                onClick={() => setTimeFilter(f.key)}
+              >
+                {f.label}
+                {count > 0 && (
+                  <span
+                    className={cn(
+                      "text-[9px] min-w-[14px] text-center px-1 rounded-full",
+                      isActive
+                        ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                        : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <ScrollArea className="max-h-72">
           {hasNotifications ? (
             <div className="py-1">
-              {notifications.map((notification) => (
+              {filteredNotifications.map((notification) => (
                 <button
                   key={notification.id}
                   className={cn(
@@ -186,7 +280,21 @@ export default function NotificationCenter() {
           ) : (
             <div className="text-center py-6 text-muted-foreground">
               <BellIcon className="h-6 w-6 mx-auto mb-1.5 opacity-30" />
-              <p className="text-xs">No notifications</p>
+              <p className="text-xs">
+                {notifications.length > 0
+                  ? "No notifications in this time range"
+                  : "No notifications"}
+              </p>
+              {notifications.length > 0 && timeFilter !== "all" && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2 h-6 text-[10px] gap-1 text-emerald-500 hover:text-emerald-400 px-2"
+                  onClick={() => setTimeFilter("all")}
+                >
+                  View all notifications
+                </Button>
+              )}
             </div>
           )}
         </ScrollArea>

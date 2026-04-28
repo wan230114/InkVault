@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useRef, useEffect, useState, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useEditorStore } from "@/store/editor-store";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -41,6 +42,9 @@ import PreviewContextMenu from "@/components/editor/preview-context-menu";
 import TypewriterMode from "@/components/editor/typewriter-mode";
 import PrintPreviewDialog from "@/components/editor/print-preview-dialog";
 import EmojiPicker from "@/components/editor/emoji-picker";
+
+// Dynamically import RichEditor to avoid SSR issues (uses Lexical)
+const RichEditor = dynamic(() => import("@/components/editor/rich-editor"), { ssr: false });
 import { applyThemeToCSS } from "@/components/editor/theme-selector";
 import { generateTOC } from "@/lib/generate-toc";
 import { Button } from "@/components/ui/button";
@@ -63,6 +67,7 @@ import {
   ChevronRightIcon,
   FileTextIcon,
   EyeIcon,
+  SparklesIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -214,6 +219,9 @@ export default function HomePage() {
     fileTags,
     mobileActivePanel,
     setMobileActivePanel,
+    editorMode,
+    setEditorMode,
+    setActiveContent,
   } = useEditorStore();
 
   const { theme, setTheme } = useTheme();
@@ -868,10 +876,11 @@ export default function HomePage() {
         return;
       }
 
-      // Ctrl+Shift+E: Export
+      // Ctrl+Shift+E: Toggle Rich/Source editor mode (overrides Export dialog)
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "E") {
         e.preventDefault();
-        setExportDialogOpen(true);
+        const store = useEditorStore.getState();
+        store.setEditorMode(store.editorMode === "rich" ? "source" : "rich");
         return;
       }
 
@@ -1054,6 +1063,32 @@ export default function HomePage() {
           </div>
           <div className="flex items-center gap-2">
             <NotificationCenter />
+            {/* Editor Mode Toggle: Rich / Source */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn(
+                    "h-8 w-8 hover:bg-accent/80 hover:scale-105 active:scale-95 transition-all duration-150",
+                    editorMode === "rich" && "text-emerald-500"
+                  )}
+                  onClick={() => setEditorMode(editorMode === "rich" ? "source" : "rich")}
+                >
+                  {editorMode === "rich" ? (
+                    <SparklesIcon className="h-4 w-4" />
+                  ) : (
+                    <FileTextIcon className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                {editorMode === "rich" ? "Rich Editor" : "Source Editor"}
+                <kbd className="ml-2 text-[10px] font-mono bg-muted px-1 py-0.5 rounded">
+                  Ctrl+Shift+E
+                </kbd>
+              </TooltipContent>
+            </Tooltip>
             <ThemeSelector />
             <Tooltip>
               <TooltipTrigger asChild>
@@ -1123,8 +1158,8 @@ export default function HomePage() {
               />
             ) : (
               <div className="flex flex-col h-full">
-                {/* Toolbar - hidden in zen mode */}
-                {!zenMode && (
+                {/* Toolbar - hidden in zen mode and rich editor mode (MDXEditor has its own toolbar) */}
+                {!zenMode && editorMode === "source" && (
                   <EditorToolbar
                     onInsertAtCursor={insertAtCursor}
                     onRequestImageUpload={handleRequestImageUpload}
@@ -1156,105 +1191,124 @@ export default function HomePage() {
                 {/* Breadcrumb */}
                 {showBreadcrumb && <Breadcrumb />}
 
-                {/* Find & Replace Bar */}
-                <FindReplaceBar
-                  open={showFindReplace}
-                  onClose={() => setShowFindReplace(false)}
-                  mode={findReplaceMode}
-                />
+                {/* Find & Replace Bar - only in source mode */}
+                {editorMode === "source" && (
+                  <FindReplaceBar
+                    open={showFindReplace}
+                    onClose={() => setShowFindReplace(false)}
+                    mode={findReplaceMode}
+                  />
+                )}
 
                 {/* Editor + Preview + AI Assistant */}
                 <div className="flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col w-full" key={editorFadeKey}>
-                  {/* Mobile panel toggle - shown when in split view on mobile */}
-                  {isMobile && viewMode === "split" && (
-                    <div className="mobile-panel-toggle">
-                      <button
-                        className={cn(
-                          "active",
-                          mobileActivePanel === "editor" || undefined
-                        )}
-                        onClick={() => setMobileActivePanel("editor")}
-                      >
-                        <FileTextIcon className="h-3.5 w-3.5" />
-                        Editor
-                      </button>
-                      <button
-                        className={cn(
-                          "active",
-                          mobileActivePanel === "preview" || undefined
-                        )}
-                        onClick={() => setMobileActivePanel("preview")}
-                      >
-                        <EyeIcon className="h-3.5 w-3.5" />
-                        Preview
-                      </button>
+                  {/* Rich Editor Mode - WYSIWYG editor takes full width */}
+                  {editorMode === "rich" && (
+                    <div className="h-full min-h-0 flex-1 min-w-0 w-full animate-view-mode-enter">
+                      <RichEditor
+                        content={activeContent}
+                        onContentChange={setActiveContent}
+                        fileId={selectedFileId}
+                      />
                     </div>
                   )}
-                  <div className="flex-1 min-w-0 min-h-0 overflow-hidden flex w-full">
-                  {viewMode === "editor" && (
-                    <div className="h-full min-h-0 flex-1 min-w-0 flex w-full editor-textarea animate-view-mode-enter">
-                      <TypewriterMode>
-                        <MarkdownEditor onInsertLink={handleInsertLink} />
-                      </TypewriterMode>
-                      {minimapVisible && viewMode === "editor" && <Minimap />}
-                    </div>
-                  )}
-                  {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
-                  {viewMode === "preview" && (
-                    <div className="h-full flex-1 flex relative">
-                      <div className="flex-1 min-w-0 h-full animate-view-mode-enter">
-                        <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
-                          <MarkdownPreview onImageClick={handleImageClick} />
-                        </PreviewContextMenu>
-                      </div>
-                      {showToc && <TableOfContents />}
-                    </div>
-                  )}
-                  {viewMode === "split" && !isMobile && (
-                    <ResizablePanelGroup direction="horizontal">
-                      <ResizablePanel defaultSize={50} minSize={15} maxSize={85}>
-                        <div className="h-full min-h-0 w-full border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-view-mode-enter flex">
-                          <TypewriterMode>
-                            <MarkdownEditor onInsertLink={handleInsertLink} />
-                          </TypewriterMode>
-                          {minimapVisible && <Minimap />}
-                        </div>
-                      </ResizablePanel>
-                      <ResizableHandle withHandle className="bg-emerald-500/30 hover:bg-emerald-500/60 transition-colors duration-200 after:bg-emerald-500/40 after:hover:bg-emerald-500/70" />
-                      <ResizablePanel defaultSize={50} minSize={15} maxSize={85}>
-                        <div className="h-full flex border-l border-border/60">
-                          <div className="flex-1 min-w-0 h-full animate-view-mode-enter relative">
-                            <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
-                              <MarkdownPreview onImageClick={handleImageClick} />
-                            </PreviewContextMenu>
-                          </div>
-                          {showToc && <TableOfContents />}
-                        </div>
-                      </ResizablePanel>
-                    </ResizablePanelGroup>
-                  )}
-                  {/* Mobile: show single panel based on mobileActivePanel */}
-                  {viewMode === "split" && isMobile && (
-                    <div className="h-full min-h-0 flex-1 flex animate-view-mode-enter">
-                      {mobileActivePanel === "editor" ? (
-                        <>
-                          <TypewriterMode>
-                            <MarkdownEditor onInsertLink={handleInsertLink} />
-                          </TypewriterMode>
-                          {minimapVisible && <Minimap />}
-                        </>
-                      ) : (
-                        <div className="flex-1 min-w-0 h-full">
-                          <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
-                            <MarkdownPreview onImageClick={handleImageClick} />
-                          </PreviewContextMenu>
+
+                  {/* Source Editor Mode - existing textarea + preview */}
+                  {editorMode === "source" && (
+                    <>
+                      {/* Mobile panel toggle - shown when in split view on mobile */}
+                      {isMobile && viewMode === "split" && (
+                        <div className="mobile-panel-toggle">
+                          <button
+                            className={cn(
+                              "active",
+                              mobileActivePanel === "editor" || undefined
+                            )}
+                            onClick={() => setMobileActivePanel("editor")}
+                          >
+                            <FileTextIcon className="h-3.5 w-3.5" />
+                            Editor
+                          </button>
+                          <button
+                            className={cn(
+                              "active",
+                              mobileActivePanel === "preview" || undefined
+                            )}
+                            onClick={() => setMobileActivePanel("preview")}
+                          >
+                            <EyeIcon className="h-3.5 w-3.5" />
+                            Preview
+                          </button>
                         </div>
                       )}
-                    </div>
-                  )}
-                  {/* History Panel */}
-                  {!zenMode && historyPanelOpen && selectedFileId && (
-                    <HistoryPanel open={historyPanelOpen} onClose={() => setHistoryPanelOpen(false)} />
+                      <div className="flex-1 min-w-0 min-h-0 overflow-hidden flex w-full">
+                        {viewMode === "editor" && (
+                          <div className="h-full min-h-0 flex-1 min-w-0 flex w-full editor-textarea animate-view-mode-enter">
+                            <TypewriterMode>
+                              <MarkdownEditor onInsertLink={handleInsertLink} />
+                            </TypewriterMode>
+                            {minimapVisible && viewMode === "editor" && <Minimap />}
+                          </div>
+                        )}
+                        {aiAssistantOpen && <AIAssistantPanel onInsertAtCursor={insertAtCursor} />}
+                        {viewMode === "preview" && (
+                          <div className="h-full flex-1 flex relative">
+                            <div className="flex-1 min-w-0 h-full animate-view-mode-enter">
+                              <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
+                                <MarkdownPreview onImageClick={handleImageClick} />
+                              </PreviewContextMenu>
+                            </div>
+                            {showToc && <TableOfContents />}
+                          </div>
+                        )}
+                        {viewMode === "split" && !isMobile && (
+                          <ResizablePanelGroup direction="horizontal">
+                            <ResizablePanel defaultSize={50} minSize={15} maxSize={85}>
+                              <div className="h-full min-h-0 w-full border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-view-mode-enter flex">
+                                <TypewriterMode>
+                                  <MarkdownEditor onInsertLink={handleInsertLink} />
+                                </TypewriterMode>
+                                {minimapVisible && <Minimap />}
+                              </div>
+                            </ResizablePanel>
+                            <ResizableHandle withHandle className="bg-emerald-500/30 hover:bg-emerald-500/60 transition-colors duration-200 after:bg-emerald-500/40 after:hover:bg-emerald-500/70" />
+                            <ResizablePanel defaultSize={50} minSize={15} maxSize={85}>
+                              <div className="h-full flex border-l border-border/60">
+                                <div className="flex-1 min-w-0 h-full animate-view-mode-enter relative">
+                                  <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
+                                    <MarkdownPreview onImageClick={handleImageClick} />
+                                  </PreviewContextMenu>
+                                </div>
+                                {showToc && <TableOfContents />}
+                              </div>
+                            </ResizablePanel>
+                          </ResizablePanelGroup>
+                        )}
+                        {/* Mobile: show single panel based on mobileActivePanel */}
+                        {viewMode === "split" && isMobile && (
+                          <div className="h-full min-h-0 flex-1 flex animate-view-mode-enter">
+                            {mobileActivePanel === "editor" ? (
+                              <>
+                                <TypewriterMode>
+                                  <MarkdownEditor onInsertLink={handleInsertLink} />
+                                </TypewriterMode>
+                                {minimapVisible && <Minimap />}
+                              </>
+                            ) : (
+                              <div className="flex-1 min-w-0 h-full">
+                                <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
+                                  <MarkdownPreview onImageClick={handleImageClick} />
+                                </PreviewContextMenu>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {/* History Panel */}
+                        {!zenMode && historyPanelOpen && selectedFileId && (
+                          <HistoryPanel open={historyPanelOpen} onClose={() => setHistoryPanelOpen(false)} />
+                        )}
+                      </div>
+                    </>
                   )}
                 </div>
 
@@ -1270,7 +1324,6 @@ export default function HomePage() {
                   />
                 )}
               </div>
-            </div>
             )}
           </ResizablePanel>
         </ResizablePanelGroup>

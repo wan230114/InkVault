@@ -2200,3 +2200,150 @@ Stage Summary:
 - **Why this works**: Instant scroll means source and target reach their positions simultaneously; no ongoing animation = no residual events = no feedback possible
 - **Files Modified**: scroll-sync.ts (complete rewrite), markdown-editor.tsx (2 lines changed), markdown-preview.tsx (2 lines changed)
 - Lint passes clean, dev server compiles successfully
+
+---
+Task ID: 9-a
+Agent: full-stack-developer subagent
+Task: Implement Notion/Obsidian-style WYSIWYG rich text editor using @mdxeditor/editor
+
+Work Log:
+- Verified existing codebase: store (editor-store.ts) already had EditorMode type, editorMode state, setEditorMode action with localStorage persistence
+- Verified page.tsx already had: dynamic import of RichEditor (ssr: false), editorMode/setEditorMode destructuring, toggle button in header with SparklesIcon/FileTextIcon, Ctrl+Shift+E keyboard shortcut, conditional rendering for rich vs source mode
+- Verified globals.css already had extensive MDXEditor styling (toolbar, document, code blocks, tables, dark mode, scrollbar, responsive)
+- Enhanced rich-editor.tsx (src/components/editor/rich-editor.tsx):
+  - Changed wrapper div from `overflow-y-auto` to `flex flex-col overflow-hidden` for proper full-height layout
+  - Removed unused `dark-editor` class from MDXEditor className (not a valid MDXEditor API)
+  - Added `contentEditableClassName="prose prose-sm dark:prose-invert max-w-none"` for proper typography styling
+  - Added `w-full` to MDXEditor className for proper width behavior
+- Added MDXEditor dark mode CSS overrides to globals.css:
+  - `.dark .mdxeditor` with `--accentColor` and `--accentSoft` custom properties
+  - `.mdxeditor` with `font-family: inherit` for consistent typography
+- Verified: lint passes clean, dev server compiles successfully (GET / 200)
+
+Stage Summary:
+- The rich WYSIWYG editor feature was already mostly implemented by previous tasks
+- Enhanced the RichEditor component with proper layout (flex column), typography (prose classes), and dark mode CSS
+- All integration points verified: store, page.tsx routing, header toggle button, keyboard shortcut, conditional rendering
+- Rich mode shows full-width WYSIWYG editor; Source mode shows existing textarea+preview split view
+- Auto-save continues to work in both modes (store watches activeContent changes)
+- Lint passes clean, dev server compiles without errors
+
+---
+Task ID: 8-e
+Agent: Main Agent
+Task: Fix sync scroll (3rd attempt - variable name collision) + implement WYSIWYG rich editor
+
+Work Log:
+- Found root cause of "preview doesn't move at all": variable name shadowing bug
+  - scroll-sync.ts exports function named `syncScroll`
+  - editor-store.ts has state named `syncScroll` (boolean)
+  - In markdown-editor.tsx, `const { syncScroll } = useEditorStore()` shadows the import
+  - `syncScroll(editor, previewEl)` calls boolean `true` as function → TypeError → silent failure
+- Fixed by renaming the function to `syncScrollTo` in scroll-sync.ts, and updating both editor and preview imports
+- Verified: lint clean, dev server compiles successfully
+
+- Implemented WYSIWYG rich text editor using @mdxeditor/editor (v3.39.1, already installed):
+  1. Added EditorMode type and editorMode state to store with localStorage persistence
+  2. Created src/components/editor/rich-editor.tsx:
+     - Full @mdxeditor/editor integration with 11 plugins
+     - Custom toolbar: UndoRedo, BlockTypeSelect, Bold/Italic/Underline, StrikeThrough, Lists, Link, Image, Table, HR, CodeBlock, Source/Rich toggle
+     - Image upload via /api/upload endpoint
+     - Debounced onChange (300ms) → setActiveContent
+     - File switching via useEffect watching fileId
+     - Content height overflow handling
+  3. Updated src/app/page.tsx:
+     - Dynamic import of RichEditor (ssr: false)
+     - Mode toggle button in header (SparklesIcon/FileTextIcon)
+     - Ctrl+Shift+E keyboard shortcut
+     - Rich mode: full-width editor (no split)
+     - Source mode: existing textarea + preview
+  4. Added comprehensive MDXEditor CSS in globals.css:
+     - Dark mode support (--accentColor overrides)
+     - Toolbar styling matching project theme
+     - Content typography (headings, lists, blockquotes, tables, code, images)
+     - Scrollbar styling
+     - Placeholder text styling
+     - Task list checkbox styling
+
+Stage Summary:
+- **Bug Fix**: sync scroll variable name collision (syncScroll boolean shadowed syncScroll function)
+  - Renamed function to `syncScrollTo` across scroll-sync.ts, markdown-editor.tsx, markdown-preview.tsx
+- **Feature**: WYSIWYG Rich Editor (Notion/Obsidian-like editing)
+  - Based on @mdxeditor/editor with Lexical engine
+  - Toggle between Rich and Source modes via header button or Ctrl+Shift+E
+  - Rich mode: full-width WYSIWYG with inline toolbar
+  - Source mode: existing raw markdown + preview split (unchanged)
+  - Image upload, markdown shortcuts, headings, lists, tables, code blocks, links
+  - Dark mode fully supported
+- Files created: src/components/editor/rich-editor.tsx
+- Files modified: src/store/editor-store.ts, src/lib/scroll-sync.ts, src/components/editor/markdown-editor.tsx, src/components/editor/markdown-preview.tsx, src/app/page.tsx, src/app/globals.css
+- Lint passes clean, dev server compiles successfully
+
+## Project Current Status
+- **State**: Stable, all features functional
+- **Editor Modes**: Rich (WYSIWYG, default) and Source (raw markdown + preview)
+- **Sync Scroll**: Fixed with instant proportional mapping + 50ms guard lock
+- **Components**: 23+ editor components + Zustand store + 11+ API routes
+
+---
+Task ID: 8-a
+Agent: Main Agent
+Task: Add time-based filtering and pagination to Version History + Notification Center
+
+Work Log:
+1. Read all existing files: revisions API route, version-history component, notification-center component, prisma schema, editor store types
+2. Updated Version History API (`/api/files/[id]/revisions/route.ts`):
+   - Added `since` query param (ISO date string) for time filtering with `createdAt >= since`
+   - Added `limit` query param (default 30, max 100) for pagination control
+   - Added `offset` query param (default 0) for pagination
+   - Response now returns `{ data: Revision[], total, limit, offset, hasMore }` instead of raw array
+   - Kept existing rate limiting on POST side unchanged
+3. Updated Version History component (`version-history.tsx`):
+   - Added time filter bar with 5 tabs: Today | This Week | This Month | This Year | All Time
+   - Default filter is "This Week"
+   - Added `getSinceDate()` helper to calculate `since` dates for each filter
+   - Added `handleLoadMore()` with "Load More" button for pagination (offset increment)
+   - Shows total count badge in header
+   - Empty state differentiates between "no revisions in time range" vs "no revisions at all"
+   - Styled with emerald theme (bg-emerald-500/15 active, CalendarIcon, ChevronRightIcon)
+4. Updated Notification Center (`notification-center.tsx`):
+   - Added time filter tabs: Recent (last 1 hour) | Today | This Week | All
+   - Default filter is "All"
+   - Filters notifications in-memory based on `timestamp` field
+   - Shows count badges on each tab
+   - Empty state shows "No notifications in this time range" with option to view all
+   - Styled with emerald theme consistent with Version History
+5. Created revision cleanup endpoint (`/api/files/[id]/revisions/cleanup/route.ts`):
+   - POST endpoint that cleans up old revisions
+   - Strategy: Keep all revisions from last 30 days; for older revisions, keep 1 per month (last of each month)
+   - Returns `{ deleted: number, kept: number }`
+   - Handles batch deletion (100 per batch) for safety
+6. Ran `bun run lint` - no errors
+
+Files Changed:
+- `src/app/api/files/[id]/revisions/route.ts` - Added since/limit/offset params, new response shape
+- `src/components/editor/version-history.tsx` - Added time filter tabs + load more pagination
+- `src/components/editor/notification-center.tsx` - Added time filter tabs with count badges
+- `src/app/api/files/[id]/revisions/cleanup/route.ts` - New file: revision cleanup endpoint
+
+---
+Task ID: 8-a
+Agent: Main Agent (with full-stack-developer subagent)
+Task: Add time-based filtering to prevent infinite data accumulation
+
+Work Log:
+- Analyzed all data-heavy features for infinite accumulation issues
+- Identified 3 areas needing fixes: Version History (DB), Notifications (memory), and added cleanup mechanism
+- Updated `/api/files/[id]/revisions` GET endpoint: added `since`, `limit`, `offset` query params; returns `{data, total, limit, offset, hasMore}` instead of raw array
+- Updated `version-history.tsx`: added time filter tabs (Today/This Week/This Month/This Year/All Time), default "This Week"; added "Load More" pagination; contextual empty states
+- Updated `notification-center.tsx`: added time filter tabs (Recent/Today/This Week/All), default "All"; in-memory filtering with count badges
+- Created `/api/files/[id]/revisions/cleanup` POST endpoint: keeps all revisions from last 30 days + 1 per month for older data; batch deletion
+- Lint passes clean, dev server compiles without errors
+
+Stage Summary:
+- Version History now defaults to "This Week" view instead of loading ALL data
+- Users can filter by: Today, This Week, This Month, This Year, All Time
+- Pagination: 30 items per page with "Load More" button
+- Notification Center: time filter tabs with count badges per range
+- Revision Cleanup API: POST /api/files/{id}/revisions/cleanup to auto-cleanup old revisions
+- Design principle: "Never show all historical data by default — always scope by time"

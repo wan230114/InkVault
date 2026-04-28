@@ -35,6 +35,7 @@ export interface FileInfo {
 }
 
 export type ViewMode = "editor" | "preview" | "split";
+export type EditorMode = "rich" | "source";
 
 interface CursorPosition {
   line: number;
@@ -64,6 +65,7 @@ interface EditorState {
   // UI
   sidebarOpen: boolean;
   viewMode: ViewMode;
+  editorMode: EditorMode;
   syncScroll: boolean;
   tocVisible: boolean;
   zenMode: boolean;
@@ -101,6 +103,7 @@ interface EditorState {
   toggleFolder: (id: string) => void;
   setSidebarOpen: (open: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
+  setEditorMode: (mode: EditorMode) => void;
   setSyncScroll: (sync: boolean) => void;
   setTocVisible: (visible: boolean) => void;
   setZenMode: (zen: boolean) => void;
@@ -148,6 +151,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   renamingId: null,
   sidebarOpen: true,
   viewMode: "split",
+  editorMode: typeof window !== 'undefined' ? (localStorage.getItem('collabmd-editor-mode') as EditorMode || 'rich') : 'rich',
   syncScroll: true,
   tocVisible: true,
   zenMode: false,
@@ -490,6 +494,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setSelectionLength: (len: number) => set({ selectionLength: len }),
   setSidebarOpen: (open: boolean) => set({ sidebarOpen: open }),
   setViewMode: (mode: ViewMode) => set({ viewMode: mode }),
+  setEditorMode: (mode: EditorMode) => {
+    set({ editorMode: mode });
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('collabmd-editor-mode', mode);
+    }
+  },
   setSyncScroll: (sync: boolean) => set({ syncScroll: sync }),
   setTocVisible: (visible: boolean) => set({ tocVisible: visible }),
   setZenMode: (zen: boolean) => set({ zenMode: zen }),

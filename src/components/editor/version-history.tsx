@@ -30,6 +30,8 @@ import {
   PlusIcon,
   MinusIcon,
   InfoIcon,
+  CalendarIcon,
+  ChevronRightIcon,
 } from "lucide-react";
 
 interface Revision {
@@ -37,6 +39,16 @@ interface Revision {
   content: string;
   createdAt: string;
 }
+
+interface RevisionsResponse {
+  data: Revision[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+type TimeFilter = "today" | "week" | "month" | "year" | "all";
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
@@ -99,6 +111,41 @@ function getLineChangeSummary(
 
   return { added, removed };
 }
+
+function getSinceDate(filter: TimeFilter): Date | null {
+  const now = new Date();
+  switch (filter) {
+    case "today": {
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return start;
+    }
+    case "week": {
+      const start = new Date(now);
+      start.setDate(start.getDate() - start.getDay());
+      start.setHours(0, 0, 0, 0);
+      return start;
+    }
+    case "month": {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      return start;
+    }
+    case "year": {
+      const start = new Date(now.getFullYear(), 0, 1);
+      return start;
+    }
+    case "all":
+    default:
+      return null;
+  }
+}
+
+const TIME_FILTERS: { key: TimeFilter; label: string }[] = [
+  { key: "today", label: "Today" },
+  { key: "week", label: "This Week" },
+  { key: "month", label: "This Month" },
+  { key: "year", label: "This Year" },
+  { key: "all", label: "All Time" },
+];
 
 function DiffView({
   oldContent,
@@ -171,35 +218,71 @@ export default function VersionHistory({
   const { selectedFileId, activeContent, setActiveContent } = useEditorStore();
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [previewRevision, setPreviewRevision] = useState<Revision | null>(null);
   const [diffRevision, setDiffRevision] = useState<Revision | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [compareMode, setCompareMode] = useState(false);
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>("week");
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const PAGE_LIMIT = 30;
 
-  const fetchRevisions = useCallback(async () => {
+  const fetchRevisions = useCallback(async (
+    filter: TimeFilter,
+    currentOffset: number = 0,
+    append: boolean = false
+  ) => {
     if (!selectedFileId) return;
-    setLoading(true);
+    if (append) {
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
+    }
     try {
-      const res = await fetch(`/api/files/${selectedFileId}/revisions`);
+      const since = getSinceDate(filter);
+      const params = new URLSearchParams();
+      if (since) params.set("since", since.toISOString());
+      params.set("limit", String(PAGE_LIMIT));
+      params.set("offset", String(currentOffset));
+
+      const res = await fetch(`/api/files/${selectedFileId}/revisions?${params}`);
       if (res.ok) {
-        const data = await res.json();
-        setRevisions(data);
+        const data: RevisionsResponse = await res.json();
+        if (append) {
+          setRevisions((prev) => [...prev, ...data.data]);
+        } else {
+          setRevisions(data.data);
+        }
+        setTotalCount(data.total);
+        setHasMore(data.hasMore);
+        setOffset(currentOffset);
       }
     } catch (error) {
       console.error("Failed to fetch revisions:", error);
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   }, [selectedFileId]);
 
   useEffect(() => {
     if (open) {
-      fetchRevisions();
+      fetchRevisions(timeFilter, 0, false);
       setPreviewRevision(null);
       setDiffRevision(null);
       setCompareMode(false);
     }
-  }, [open, fetchRevisions]);
+  }, [open, timeFilter, fetchRevisions]);
+
+  const handleTimeFilterChange = (filter: TimeFilter) => {
+    setTimeFilter(filter);
+  };
+
+  const handleLoadMore = () => {
+    fetchRevisions(timeFilter, offset + PAGE_LIMIT, true);
+  };
 
   // Pre-compute change summaries between consecutive revisions
   const changeSummaries = useMemo(() => {
@@ -241,12 +324,11 @@ export default function VersionHistory({
   };
 
   const handleRecoverLastVersion = () => {
-    // Restore the second-to-latest revision (version before current)
     if (revisions.length < 2) {
       toast.info("Need at least 2 revisions to recover a previous version");
       return;
     }
-    const previousRevision = revisions[1]; // second most recent
+    const previousRevision = revisions[1];
     handleRestore(previousRevision);
   };
 
@@ -275,18 +357,40 @@ export default function VersionHistory({
           <DialogTitle className="flex items-center gap-2">
             <HistoryIcon className="h-5 w-5 text-emerald-500" />
             Version History
-            {revisions.length > 0 && (
+            {totalCount > 0 && (
               <Badge
                 variant="secondary"
                 className="text-[10px] font-normal text-muted-foreground"
               >
-                {revisions.length} revision{revisions.length !== 1 ? "s" : ""}
+                {totalCount} revision{totalCount !== 1 ? "s" : ""}
               </Badge>
             )}
           </DialogTitle>
         </DialogHeader>
 
-        {/* Recover Last Version Button - prominent at top */}
+        {/* Time Filter Tabs */}
+        <div className="shrink-0 flex items-center gap-1 px-1 py-1 bg-muted/40 rounded-lg border">
+          <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground ml-1.5 shrink-0" />
+          {TIME_FILTERS.map((f) => {
+            const isActive = timeFilter === f.key;
+            return (
+              <button
+                key={f.key}
+                className={cn(
+                  "text-xs px-2.5 py-1 rounded-md transition-colors font-medium",
+                  isActive
+                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                )}
+                onClick={() => handleTimeFilterChange(f.key)}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Recover Last Version Button */}
         {canRecoverLastVersion && (
           <div className="shrink-0 px-1">
             <Button
@@ -328,12 +432,23 @@ export default function VersionHistory({
                   <HistoryIcon className="h-6 w-6 text-muted-foreground/40" />
                 </div>
                 <p className="text-sm font-medium text-muted-foreground">
-                  No revisions yet
+                  No revisions found
                 </p>
                 <p className="text-xs text-muted-foreground/60 mt-1.5 max-w-[200px] leading-relaxed">
-                  Save your file to create the first revision. Significant
-                  changes are auto-saved as separate versions.
+                  {timeFilter !== "all"
+                    ? "No revisions match the selected time filter. Try selecting a different range."
+                    : "Save your file to create the first revision. Significant changes are auto-saved as separate versions."}
                 </p>
+                {timeFilter !== "all" && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-3 h-7 text-xs gap-1 text-emerald-500 hover:text-emerald-400"
+                    onClick={() => handleTimeFilterChange("all")}
+                  >
+                    View all revisions
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="relative py-2">
@@ -399,7 +514,6 @@ export default function VersionHistory({
                               Latest
                             </Badge>
                           )}
-                          {/* Auto-save snap indicator for all but latest */}
                           {!isLatest && (
                             <Badge
                               variant="secondary"
@@ -507,6 +621,36 @@ export default function VersionHistory({
                     </div>
                   );
                 })}
+
+                {/* Load More Button */}
+                {hasMore && (
+                  <div className="relative px-4 py-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full h-8 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
+                      onClick={handleLoadMore}
+                      disabled={loadingMore}
+                    >
+                      {loadingMore ? (
+                        <>
+                          <div className="h-3 w-3 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+                          Loading...
+                        </>
+                      ) : (
+                        <>
+                          <ChevronRightIcon className="h-3.5 w-3.5" />
+                          Load More
+                          <span className="text-muted-foreground/50">
+                            ({totalCount - offset - PAGE_LIMIT > 0
+                              ? Math.min(totalCount - offset - PAGE_LIMIT, PAGE_LIMIT)
+                              : 0} remaining)
+                          </span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>
