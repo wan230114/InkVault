@@ -22,6 +22,8 @@ import {
   StarIcon,
   TagIcon,
   XIcon,
+  ImageIcon,
+  PackageIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hashTagColor } from "@/components/editor/file-tags-dialog";
@@ -314,6 +316,95 @@ function FileItem({
   );
 }
 
+// Types for asset tree
+interface AssetItem {
+  type: "folder" | "file";
+  path: string;
+  name: string;
+  size?: number;
+  children?: AssetItem[];
+}
+
+function AssetTreeItem({
+  item,
+  depth,
+  expandedAssets,
+  toggleAssetFolder,
+}: {
+  item: AssetItem;
+  depth: number;
+  expandedAssets: Set<string>;
+  toggleAssetFolder: (path: string) => void;
+}) {
+  const isExpanded = expandedAssets.has(item.path);
+  const isImage = item.type === "file" && /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i.test(item.name);
+
+  return (
+    <div>
+      <div
+        className="flex items-center gap-1 px-3 py-1 my-px cursor-pointer rounded-sm text-sm group transition-all duration-150 hover:bg-accent/50"
+        style={{ paddingLeft: `${depth * 12 + 20}px` }}
+        onClick={() => {
+          if (item.type === "folder") toggleAssetFolder(item.path);
+          else {
+            window.open(`/${item.path}`, "_blank");
+          }
+        }}
+      >
+        {item.type === "folder" ? (
+          <>
+            <ChevronRightIcon
+              className={cn(
+                "h-3 w-3 shrink-0 text-muted-foreground transition-transform duration-200",
+                isExpanded && "rotate-90"
+              )}
+            />
+            {isExpanded ? (
+              <FolderOpenIcon className="h-4 w-4 shrink-0 text-purple-400" />
+            ) : (
+              <FolderIcon className="h-4 w-4 shrink-0 text-purple-400/70" />
+            )}
+          </>
+        ) : (
+          <>
+            <span className="w-3 shrink-0" />
+            {isImage ? (
+              <ImageIcon className="h-4 w-4 shrink-0 text-pink-400/80" />
+            ) : (
+              <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground/60" />
+            )}
+          </>
+        )}
+        <span className={cn("truncate flex-1", item.type === "file" && "text-muted-foreground")}>
+          {item.name}
+        </span>
+        {item.type === "file" && item.size !== undefined && (
+          <span className="text-[10px] text-muted-foreground/50 shrink-0 ml-1">
+            {item.size < 1024
+              ? `${item.size}B`
+              : item.size < 1048576
+                ? `${(item.size / 1024).toFixed(1)}KB`
+                : `${(item.size / 1048576).toFixed(1)}MB`}
+          </span>
+        )}
+      </div>
+      {isExpanded && item.children && item.children.length > 0 && (
+        <div>
+          {item.children.map((child) => (
+            <AssetTreeItem
+              key={child.path}
+              item={child}
+              depth={depth + 1}
+              expandedAssets={expandedAssets}
+              toggleAssetFolder={toggleAssetFolder}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function FileTree({
   onNewFile,
   onNewFolder,
@@ -337,6 +428,12 @@ export default function FileTree({
   const createRef = useRef<HTMLInputElement>(null);
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
 
+  // Asset tree state
+  const [assets, setAssets] = useState<AssetItem[]>([]);
+  const [assetsExpanded, setAssetsExpanded] = useState(false);
+  const [expandedAssetPaths, setExpandedAssetPaths] = useState<Set<string>>(new Set());
+  const [assetsLoading, setAssetsLoading] = useState(false);
+
   // Get all unique tags
   const allTags = useMemo(() => {
     const tagSet = new Set<string>();
@@ -359,6 +456,45 @@ export default function FileTree({
   useEffect(() => {
     fetchTree();
   }, [fetchTree]);
+
+  // Fetch assets tree
+  const fetchAssets = useCallback(async () => {
+    setAssetsLoading(true);
+    try {
+      const res = await fetch("/api/assets");
+      const data = await res.json();
+      if (res.ok) {
+        setAssets(data.assets || []);
+      }
+    } catch {
+      // Silently fail - assets are optional
+    } finally {
+      setAssetsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAssets();
+  }, [fetchAssets]);
+
+  // Re-fetch assets when files change (uploads/deletes)
+  useEffect(() => {
+    if (files.length > 0) {
+      fetchAssets();
+    }
+  }, [files.length, fetchAssets]);
+
+  const toggleAssetFolder = useCallback((assetPath: string) => {
+    setExpandedAssetPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(assetPath)) {
+        next.delete(assetPath);
+      } else {
+        next.add(assetPath);
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (isCreating && createRef.current) {
@@ -599,6 +735,61 @@ export default function FileTree({
           <p className="text-sm text-muted-foreground text-center py-4">
             No results found
           </p>
+        )}
+
+        {/* Assets section */}
+        {!search && assets.length > 0 && (
+          <div className="mt-2">
+            <div className="mx-2 border-t border-border/50" />
+            <button
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider w-full hover:bg-accent/30 rounded-sm transition-colors duration-150"
+              onClick={() => setAssetsExpanded(!assetsExpanded)}
+            >
+              <PackageIcon className="h-3.5 w-3.5 text-purple-400" />
+              <span className="flex-1 text-left">Assets</span>
+              <ChevronRightIcon
+                className={cn(
+                  "h-3 w-3 text-muted-foreground transition-transform duration-200",
+                  assetsExpanded && "rotate-90"
+                )}
+              />
+            </button>
+            {assetsExpanded && (
+              <div>
+                {assets.map((assetGroup) => (
+                  <div key={assetGroup.path}>
+                    <div
+                      className="flex items-center gap-1 px-3 py-1 my-px cursor-pointer rounded-sm text-sm group transition-all duration-150 hover:bg-accent/50"
+                      style={{ paddingLeft: "8px" }}
+                      onClick={() => toggleAssetFolder(assetGroup.path)}
+                    >
+                      <ChevronRightIcon
+                        className={cn(
+                          "h-3 w-3 shrink-0 text-muted-foreground transition-transform duration-200",
+                          expandedAssetPaths.has(assetGroup.path) && "rotate-90"
+                        )}
+                      />
+                      <FolderOpenIcon className="h-4 w-4 shrink-0 text-purple-400" />
+                      <span className="truncate flex-1 font-medium">{assetGroup.name}</span>
+                    </div>
+                    {expandedAssetPaths.has(assetGroup.path) && assetGroup.children && (
+                      <div>
+                        {assetGroup.children.map((child) => (
+                          <AssetTreeItem
+                            key={child.path}
+                            item={child}
+                            depth={0}
+                            expandedAssets={expandedAssetPaths}
+                            toggleAssetFolder={toggleAssetFolder}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>

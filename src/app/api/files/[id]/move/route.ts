@@ -47,8 +47,8 @@ export async function POST(
     const oldFolderPath = await getFolderPath(file.folderId);
     const newFolderPath = await getFolderPath(folderId || null);
 
-    const oldAttDir = path.join("uploads", oldFolderPath, `${baseName}.assets`);
-    const newAttDir = path.join("uploads", newFolderPath, `${baseName}.assets`);
+    const oldAttDir = path.join("uploads", oldFolderPath, "assets", baseName);
+    const newAttDir = path.join("uploads", newFolderPath, "assets", baseName);
 
     let content = file.content;
 

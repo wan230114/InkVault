@@ -59,8 +59,8 @@ async function moveFileAttachments(
   if (!file) return "";
 
   const baseName = getBaseName(fileName);
-  const oldAttDir = path.join("uploads", oldFolderPath, `${baseName}.assets`);
-  const newAttDir = path.join("uploads", newFolderPath, `${baseName}.assets`);
+  const oldAttDir = path.join("uploads", oldFolderPath, "assets", baseName);
+  const newAttDir = path.join("uploads", newFolderPath, "assets", baseName);
 
   let content = file.content;
 
