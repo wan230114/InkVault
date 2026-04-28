@@ -4,7 +4,7 @@ import React, { useCallback, useRef, useEffect, useState } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
 import { Loader2Icon, BoldIcon, ItalicIcon, CodeIcon, Link2Icon, HeadingIcon, ListIcon, FileTextIcon } from "lucide-react";
-import { isSyncing, requestSmoothSync } from "@/lib/scroll-sync";
+import { isSyncing, syncScroll } from "@/lib/scroll-sync";
 
 interface MarkdownEditorProps {
   onInsertLink: (link: string) => void;
@@ -34,8 +34,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
       lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
     }
 
-    // Guard: if a sync pass is in flight (initiated by the PREVIEW side),
-    // do NOT re-trigger a sync from the editor — this prevents feedback loops.
+    // Guard: ignore scroll events caused by the preview syncing back to us
     if (isSyncing()) return;
 
     if (!syncScroll) return;
@@ -45,7 +44,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
 
     const previewEl = document.querySelector(".markdown-preview") as HTMLDivElement | null;
     if (previewEl) {
-      requestSmoothSync(editor, previewEl, 'editor-to-preview');
+      syncScroll(editor, previewEl);
     }
   }, [syncScroll]);
 

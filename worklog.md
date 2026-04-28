@@ -2173,3 +2173,30 @@ Stage Summary:
 - **Fix 3**: Removed dead code (__syncFromEditor, MutationObserver, deprecated functions)
 - **Files Modified**: scroll-sync.ts, markdown-editor.tsx, markdown-preview.tsx
 - Lint passes clean, dev server compiles successfully
+
+---
+Task ID: 8-d
+Agent: Main Agent
+Task: Fix sync scroll feedback loop bug (second attempt - complete rewrite)
+
+Work Log:
+- Re-analyzed the root cause: lerp animation fundamentally creates time windows where both panels move simultaneously
+- The previous fix (adding isSyncing() guard to editor) was insufficient because:
+  1. User scrolls editor → lerp starts on preview (multi-frame animation)
+  2. Lerp completes → 150ms cooldown → _isSyncing=false
+  3. Any residual scroll event on preview during/after cooldown → triggers reverse sync
+  4. Editor gets dragged backward by the reverse sync
+- Solution: completely removed lerp animation, replaced with instant proportional mapping
+  - scroll-sync.ts: rewritten from scratch — 66 lines instead of 141
+  - New approach: instant scroll + 50ms lock (same as VS Code, Obsidian)
+  - No animation = no time window for feedback loops
+- Updated markdown-editor.tsx: uses syncScroll() instead of requestSmoothSync()
+- Updated markdown-preview.tsx: uses syncScroll() instead of requestSmoothSync()
+- Verified: lint clean, dev server compiles without errors
+
+Stage Summary:
+- **Root Cause**: Lerp animation creates a multi-frame window where both panels can trigger sync simultaneously
+- **Solution**: Replaced animated lerp with instant proportional scroll mapping + 50ms guard lock
+- **Why this works**: Instant scroll means source and target reach their positions simultaneously; no ongoing animation = no residual events = no feedback possible
+- **Files Modified**: scroll-sync.ts (complete rewrite), markdown-editor.tsx (2 lines changed), markdown-preview.tsx (2 lines changed)
+- Lint passes clean, dev server compiles successfully
