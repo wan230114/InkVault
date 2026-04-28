@@ -10,7 +10,7 @@ import { useTheme } from "next-themes";
 import { CheckIcon, CopyIcon, ExternalLinkIcon, ArrowUpIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MermaidRenderer from "@/components/editor/mermaid-renderer";
-import { isSyncing, setSyncing, requestSyncFrame, requestSmoothSync } from "@/lib/scroll-sync";
+import { isSyncing, requestSmoothSync } from "@/lib/scroll-sync";
 
 // Parse headings to generate IDs
 function useHeadingIds(content: string) {
@@ -408,23 +408,6 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
     },
     [syncScroll]
   );
-
-  // Expose a method for the editor to call to sync scroll
-  React.useEffect(() => {
-    const el = containerRef.current;
-    if (el) {
-      (el as any).__syncFromEditor = (editorEl: HTMLElement) => {
-        if (!syncScroll || isSyncing()) return;
-
-        const preview = el.querySelector(".markdown-preview") as HTMLDivElement | null;
-        if (!preview) {
-          return;
-        }
-
-        requestSmoothSync(editorEl, preview, 'editor-to-preview');
-      };
-    }
-  }, [syncScroll]);
 
   if (!selectedFileId) {
     return (

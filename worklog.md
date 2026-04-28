@@ -2152,3 +2152,24 @@ Stage Summary:
   3. Test file move with image relocation
   4. Version history / file revision snapshots
   5. Collaborative editing via WebSocket
+
+---
+Task ID: 8-c
+Agent: Main Agent
+Task: Fix critical sync scroll feedback loop bug
+
+Work Log:
+- Diagnosed root cause: editor's `handleScroll` was missing `isSyncing()` guard check
+- The feedback loop: preview lerp → sets editor.scrollTop → editor onScroll fires → calls requestSmoothSync again → cancels current lerp → starts opposite direction → infinite fight
+- Fixed `scroll-sync.ts`: rewritten with direction tracking (_syncSource), longer cooldown (150ms after lerp completes, 800ms safety timeout), cleaner state management, removed deprecated requestSyncFrame
+- Fixed `markdown-editor.tsx`: added `if (isSyncing()) return;` guard before sync-to-preview logic, removed dead MutationObserver effect, cleaned unused imports
+- Fixed `markdown-preview.tsx`: removed unused `__syncFromEditor` dead code effect, cleaned unused imports
+- Verified: lint clean, dev server compiles without errors
+
+Stage Summary:
+- **Root Cause**: Editor's scroll handler did not check `isSyncing()`, causing bidirectional sync loops
+- **Fix 1 (Critical)**: Added `isSyncing()` guard to editor's `handleScroll` 
+- **Fix 2**: Rewrote scroll-sync.ts with proper direction tracking and longer cooldown (150ms vs old 30ms)
+- **Fix 3**: Removed dead code (__syncFromEditor, MutationObserver, deprecated functions)
+- **Files Modified**: scroll-sync.ts, markdown-editor.tsx, markdown-preview.tsx
+- Lint passes clean, dev server compiles successfully

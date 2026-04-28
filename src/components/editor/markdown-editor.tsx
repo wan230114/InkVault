@@ -4,7 +4,7 @@ import React, { useCallback, useRef, useEffect, useState } from "react";
 import { useEditorStore } from "@/store/editor-store";
 import { cn } from "@/lib/utils";
 import { Loader2Icon, BoldIcon, ItalicIcon, CodeIcon, Link2Icon, HeadingIcon, ListIcon, FileTextIcon } from "lucide-react";
-import { isSyncing, setSyncing, requestSyncFrame, requestSmoothSync } from "@/lib/scroll-sync";
+import { isSyncing, requestSmoothSync } from "@/lib/scroll-sync";
 
 interface MarkdownEditorProps {
   onInsertLink: (link: string) => void;
@@ -29,11 +29,15 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   const editorWrapperRef = useRef<HTMLDivElement>(null);
   // Sync scroll between editor and line numbers + preview
   const handleScroll = useCallback(() => {
+    // Always sync line numbers regardless of sync lock
     if (textareaRef.current && lineNumbersRef.current) {
       lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
     }
 
-    // Sync scroll to preview using smooth lerp
+    // Guard: if a sync pass is in flight (initiated by the PREVIEW side),
+    // do NOT re-trigger a sync from the editor — this prevents feedback loops.
+    if (isSyncing()) return;
+
     if (!syncScroll) return;
 
     const editor = textareaRef.current;
@@ -41,17 +45,8 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
 
     const previewEl = document.querySelector(".markdown-preview") as HTMLDivElement | null;
     if (previewEl) {
-      // requestSmoothSync cancels any in-progress animation and starts fresh
       requestSmoothSync(editor, previewEl, 'editor-to-preview');
     }
-  }, [syncScroll]);
-
-  // Listen for external scroll sync requests
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      // This is a no-op, just to make the effect depend on syncScroll
-    });
-    return () => observer.disconnect();
   }, [syncScroll]);
 
   // Track cursor position and selection
