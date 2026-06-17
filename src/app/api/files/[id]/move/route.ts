@@ -1,5 +1,15 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import * as vaultFs from "fs/promises";
+import vaultPathModule from "path";
+import {
+  decodeVaultId,
+  encodeVaultId,
+  getActiveVaultPath,
+  getVaultFile,
+  isVaultId,
+  resolveVaultPath,
+} from "@/lib/vault";
 
 // Helper: get full folder path
 async function getFolderPath(folderId: string | null): Promise<string> {
@@ -30,6 +40,29 @@ export async function POST(
     const { id } = await params;
     const body = await request.json();
     const { folderId } = body;
+
+    const vaultPath = await getActiveVaultPath();
+    if (vaultPath && isVaultId(id)) {
+      const relative = decodeVaultId(id, "file");
+      if (!relative) {
+        return NextResponse.json({ error: "File not found" }, { status: 404 });
+      }
+      const currentPath = resolveVaultPath(vaultPath, relative);
+      const folderRelative = folderId ? decodeVaultId(folderId, "folder") : null;
+      const targetDir = folderRelative ? resolveVaultPath(vaultPath, folderRelative) : vaultPath;
+      const targetPath = resolveVaultPath(
+        vaultPath,
+        vaultPathModule.join(
+          vaultPathModule.relative(vaultPath, targetDir),
+          vaultPathModule.basename(currentPath)
+        )
+      );
+      await vaultFs.mkdir(vaultPathModule.dirname(targetPath), { recursive: true });
+      await vaultFs.rename(currentPath, targetPath);
+      const newRelative = vaultPathModule.relative(vaultPath, targetPath).split(vaultPathModule.sep).join("/");
+      const file = await getVaultFile(vaultPath, encodeVaultId("file", newRelative));
+      return NextResponse.json(file);
+    }
 
     const file = await db.markdownFile.findUnique({
       where: { id },

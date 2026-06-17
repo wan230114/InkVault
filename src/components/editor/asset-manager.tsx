@@ -99,7 +99,10 @@ export default function AssetManager({ open, onOpenChange }: AssetManagerProps) 
 
   useEffect(() => {
     if (open) {
-      fetchAttachments();
+      const frame = requestAnimationFrame(() => {
+        void fetchAttachments();
+      });
+      return () => cancelAnimationFrame(frame);
     }
   }, [open, fetchAttachments]);
 

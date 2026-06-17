@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { buildVaultTree, getActiveVaultPath, getVaultFile } from "@/lib/vault";
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,19 +14,31 @@ export async function POST(request: NextRequest) {
     const searchQuery = query.trim().toLowerCase();
     const limit = 50;
 
-    // Get all files with content
-    const files = await db.markdownFile.findMany({
-      select: {
-        id: true,
-        name: true,
-        content: true,
-        folder: {
+    const vaultPath = await getActiveVaultPath();
+    const files = vaultPath
+      ? await Promise.all(
+          (await buildVaultTree(vaultPath)).files.map(async (file) => {
+            const withContent = await getVaultFile(vaultPath, file.id);
+            return {
+              id: file.id,
+              name: file.name,
+              content: withContent?.content || "",
+              folder: file.folder,
+            };
+          })
+        )
+      : await db.markdownFile.findMany({
           select: {
+            id: true,
             name: true,
+            content: true,
+            folder: {
+              select: {
+                name: true,
+              },
+            },
           },
-        },
-      },
-    });
+        });
 
     // Search through file content
     const results: Array<{

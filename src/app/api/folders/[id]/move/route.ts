@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import * as fsPromises from "fs/promises";
+import path from "path";
+import {
+  decodeVaultId,
+  getActiveVaultPath,
+  isVaultId,
+  resolveVaultPath,
+} from "@/lib/vault";
 
 // Helper: get full folder path
 async function getFolderPath(folderId: string | null): Promise<string> {
@@ -111,6 +119,29 @@ export async function POST(
     const body = await request.json();
     const { parentId } = body;
 
+    const vaultPath = await getActiveVaultPath();
+    if (vaultPath && isVaultId(id)) {
+      const relative = decodeVaultId(id, "folder");
+      if (!relative) {
+        return NextResponse.json({ error: "Folder not found" }, { status: 404 });
+      }
+      const currentPath = resolveVaultPath(vaultPath, relative);
+      const parentRelative = parentId ? decodeVaultId(parentId, "folder") : null;
+      const targetParent = parentRelative ? resolveVaultPath(vaultPath, parentRelative) : vaultPath;
+      const targetPath = resolveVaultPath(vaultPath, path.join(path.relative(vaultPath, targetParent), path.basename(currentPath)));
+
+      if (targetPath.startsWith(currentPath + path.sep)) {
+        return NextResponse.json(
+          { error: "Cannot move folder into its own subtree" },
+          { status: 400 }
+        );
+      }
+
+      await fsPromises.mkdir(path.dirname(targetPath), { recursive: true });
+      await fsPromises.rename(currentPath, targetPath);
+      return NextResponse.json({ success: true });
+    }
+
     const folder = await db.folder.findUnique({ where: { id } });
     if (!folder) {
       return NextResponse.json({ error: "Folder not found" }, { status: 404 });
@@ -161,8 +192,8 @@ export async function POST(
     // Clean up old empty directories
     try {
       const fs = await import("fs");
-      const path = await import("path");
-      const oldDir = path.join(process.cwd(), "public", "uploads", oldFolderPath);
+      const pathModule = await import("path");
+      const oldDir = pathModule.join(process.cwd(), "public", "uploads", oldFolderPath);
       if (oldDir && fs.existsSync(oldDir)) {
         fs.rmSync(oldDir, { recursive: true, force: true });
       }

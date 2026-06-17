@@ -22,6 +22,7 @@ import {
   TypeIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { resolveMarkdownImageSrc } from "@/lib/markdown-assets";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
@@ -193,9 +194,10 @@ export default function PrintPreviewDialog({ open, onOpenChange }: PrintPreviewD
                     },
                     img(props: any) {
                       const { src, alt, ...rest } = props;
+                      const resolvedSrc = resolveMarkdownImageSrc(src, selectedFileId);
                       return (
                         <img
-                          src={src}
+                          src={resolvedSrc}
                           alt={alt || ""}
                           className="max-w-full rounded-lg border my-2"
                           loading="lazy"

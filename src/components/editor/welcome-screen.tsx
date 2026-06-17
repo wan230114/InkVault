@@ -88,11 +88,11 @@ export default function WelcomeScreen({ onNewFile, onNewFolder }: WelcomeScreenP
             <PenLineIcon className="h-8 w-8 text-emerald-500" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight mb-2">
-            Welcome to Collab<span className="text-emerald-500">MD</span>
+            Welcome to Ink<span className="text-emerald-500">Vault</span>
           </h1>
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
-            A powerful online markdown editor with smart attachment management.
-            Create, edit, and organize your markdown files with ease.
+            墨库 InkVault is a local-first Markdown workspace for opening real folders,
+            editing notes, and keeping relative assets close to your writing.
           </p>
         </motion.div>
 

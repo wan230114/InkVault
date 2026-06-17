@@ -119,11 +119,9 @@ export default function MoveDialog({
   // Reset selection when dialog opens
   useEffect(() => {
     if (open) {
-      if (type === "file" && currentItem?.folderId) {
-        setSelectedFolderId(currentItem.folderId);
-      } else {
-        setSelectedFolderId(null);
-      }
+      const nextFolderId = type === "file" ? currentItem?.folderId ?? null : null;
+      const frame = requestAnimationFrame(() => setSelectedFolderId(nextFolderId));
+      return () => cancelAnimationFrame(frame);
     }
   }, [open, type, currentItem]);
 

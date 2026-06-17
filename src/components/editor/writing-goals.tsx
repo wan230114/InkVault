@@ -64,7 +64,8 @@ export default function WritingGoals() {
   const editInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setData(loadData());
+    const frame = requestAnimationFrame(() => setData(loadData()));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const currentWordCount = useMemo(() => {

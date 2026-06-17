@@ -284,9 +284,13 @@
 }
 
 .markdown-preview img {
-  max-width: 100%;
+  display: block;
+  width: auto;
+  max-width: min(100%, 720px);
+  max-height: min(62vh, 520px);
   border-radius: 0.5rem;
   margin: 1rem 0;
+  object-fit: contain;
   transition: transform 0.2s ease;
 }
 
@@ -787,6 +791,11 @@ button svg {
   max-width: 100% !important;
 }
 
+.print-preview-page .markdown-preview img {
+  max-width: 100% !important;
+  max-height: none !important;
+}
+
 .print-preview-page .prose pre {
   border-left: 4px solid #10b981;
   background: #f5f5f5 !important;
@@ -930,6 +939,8 @@ button svg {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  height: 100%;
+  min-height: 0;
 }
 
 /* Rich editor content area */
@@ -937,17 +948,103 @@ button svg {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 15px;
   line-height: 1.7;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Make the editor content area fill available space */
+.rich-editor-content.mdxeditor,
+.rich-editor-content .mdxeditor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rich-editor-content .mdxeditor-diff-source-wrapper {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rich-editor-content .mdxeditor-rich-text-editor {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rich-editor-content .mdxeditor-root-contenteditable,
+.rich-editor-content .mdxeditor-source-editor .cm-scroller {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.65 0 0 / 20%) transparent;
+}
+
+.rich-editor-content .mdxeditor-source-editor {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rich-editor-content .mdxeditor-source-editor .cm-editor {
+  height: 100%;
+}
+
 .rich-editor-content [data-lexical-editor] {
+  box-sizing: border-box;
   min-height: 100%;
   padding: 1rem 2rem;
 }
 
-.rich-editor-content [class*="_rootContentWrapper_"] {
-  flex: 1;
-  min-height: 100%;
+.rich-editor-content .mdxeditor-root-contenteditable::-webkit-scrollbar,
+.rich-editor-content .mdxeditor-source-editor .cm-scroller::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.rich-editor-content .mdxeditor-root-contenteditable::-webkit-scrollbar-track,
+.rich-editor-content .mdxeditor-source-editor .cm-scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.rich-editor-content .mdxeditor-root-contenteditable::-webkit-scrollbar-thumb,
+.rich-editor-content .mdxeditor-source-editor .cm-scroller::-webkit-scrollbar-thumb {
+  background: oklch(0.65 0 0 / 20%);
+  border-radius: 4px;
+}
+
+.rich-editor-content .mdxeditor-root-contenteditable::-webkit-scrollbar-thumb:hover,
+.rich-editor-content .mdxeditor-source-editor .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.55 0 0 / 40%);
+}
+
+.dark .rich-editor-content .mdxeditor-root-contenteditable,
+.dark .rich-editor-content .mdxeditor-source-editor .cm-scroller {
+  scrollbar-color: oklch(0.5 0 0 / 25%) transparent;
+}
+
+.dark .rich-editor-content .mdxeditor-root-contenteditable::-webkit-scrollbar-thumb,
+.dark .rich-editor-content .mdxeditor-source-editor .cm-scroller::-webkit-scrollbar-thumb {
+  background: oklch(0.5 0 0 / 25%);
+}
+
+.dark .rich-editor-content .mdxeditor-root-contenteditable::-webkit-scrollbar-thumb:hover,
+.dark .rich-editor-content .mdxeditor-source-editor .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.5 0 0 / 40%);
 }
 
 /* Rich editor document styling - clean document look */
@@ -1065,43 +1162,119 @@ button svg {
 }
 
 /* Rich editor toolbar styling */
+.rich-editor-content .mdxeditor-toolbar,
 .rich-editor-content [class*="_toolbarRoot_"],
 .rich-editor-content [class*="_toolbarContent_"] {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 42px;
+  padding: 5px 8px;
   border-bottom: 1px solid var(--border);
+  border-radius: 0;
   background: oklch(0.98 0 0);
-  gap: 2px;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
+.rich-editor-content .mdxeditor-toolbar::-webkit-scrollbar,
+.rich-editor-content [class*="_toolbarRoot_"]::-webkit-scrollbar,
+.rich-editor-content [class*="_toolbarContent_"]::-webkit-scrollbar {
+  display: none;
+}
+
+.dark .rich-editor-content .mdxeditor-toolbar,
 .dark .rich-editor-content [class*="_toolbarRoot_"],
 .dark .rich-editor-content [class*="_toolbarContent_"] {
   background: oklch(0.15 0.005 155);
   border-bottom-color: oklch(1 0 0 / 10%);
 }
 
-/* Rich editor toolbar buttons */
-.rich-editor-content [class*="_toolbarButton_"] {
-  border-radius: 6px;
-  transition: background-color 0.15s ease, transform 0.1s ease;
-  min-width: 28px;
-  min-height: 28px;
+.rich-editor-toolbar-row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
-.rich-editor-content [class*="_toolbarButton_"]:hover {
+.rich-editor-toolbar-row::-webkit-scrollbar {
+  display: none;
+}
+
+.rich-editor-toolbar-row > *,
+.rich-editor-content [class*="_toolbarToggleSingleGroup_"],
+.rich-editor-content [class*="_toolbarGroupOfGroups_"] {
+  flex: 0 0 auto;
+}
+
+/* Rich editor toolbar buttons */
+.rich-editor-content [class*="_toolbarButton_"],
+.rich-editor-content [class*="_toolbarToggleItem_"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.rich-editor-content [class*="_toolbarButton_"]:hover,
+.rich-editor-content [class*="_toolbarToggleItem_"]:hover {
   background: var(--accent);
   transform: translateY(-0.5px);
 }
 
-.rich-editor-content [class*="_toolbarButton_"]:active {
+.rich-editor-content [class*="_toolbarButton_"]:active,
+.rich-editor-content [class*="_toolbarToggleItem_"]:active {
   transform: translateY(0);
 }
 
+.rich-editor-content .mdxeditor-toolbar svg,
+.rich-editor-content [class*="_toolbarRoot_"] svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.rich-editor-content .mdxeditor-toolbar div[role="separator"],
+.rich-editor-content [class*="_toolbarRoot_"] div[role="separator"] {
+  flex: 0 0 auto;
+  height: 20px;
+  margin: 0 3px;
+}
+
 /* Block type select dropdown */
-.rich-editor-content [class*="_toolbarSelect_"] {
+.rich-editor-content [class*="_toolbarNodeKindSelectTrigger_"],
+.rich-editor-content [class*="_toolbarButtonSelectTrigger_"],
+.rich-editor-content [class*="_toolbarSelect_"],
+.rich-editor-content [class*="_selectTrigger_"] {
+  flex: 0 0 auto;
+  width: 156px;
+  min-width: 136px;
+  height: 30px;
+  min-height: 30px;
+  margin: 0 2px;
   border-radius: 6px;
-  min-height: 28px;
 }
 
 /* Diff source toggle styling */
+.rich-editor-content [class*="_diffSourceToggleWrapper_"] {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
 .rich-editor-content [class*="_diffSourceToggleWrapper_"] button {
   border-radius: 6px;
   transition: background-color 0.15s ease;
@@ -1111,13 +1284,16 @@ button svg {
   background: var(--accent);
 }
 
-/* Source mode textarea */
-.rich-editor-content [class*="_diffSourceEditor_"] textarea {
+/* Source mode CodeMirror */
+.rich-editor-content .mdxeditor-source-editor .cm-scroller {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   font-size: 14px;
   line-height: 1.6;
   background: transparent;
   color: var(--foreground);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 /* Rich editor table styling */
@@ -1144,9 +1320,13 @@ button svg {
 
 /* Rich editor image styling */
 .rich-editor-content [data-lexical-editor] img {
-  max-width: 100%;
+  display: block;
+  width: auto;
+  max-width: min(100%, 720px);
+  max-height: min(62vh, 520px);
   border-radius: 0.5rem;
   margin: 0.5rem 0;
+  object-fit: contain;
 }
 
 /* Rich editor check list */

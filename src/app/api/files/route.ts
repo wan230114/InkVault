@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { buildVaultTree, createVaultFile, getActiveVaultPath } from "@/lib/vault";
 
 export async function GET() {
   try {
+    const vaultPath = await getActiveVaultPath();
+    if (vaultPath) {
+      const { files } = await buildVaultTree(vaultPath);
+      return NextResponse.json(files);
+    }
+
     const files = await db.markdownFile.findMany({
       orderBy: { updatedAt: "desc" },
       include: {
@@ -25,6 +32,12 @@ export async function POST(request: Request) {
 
     if (!name || typeof name !== "string") {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    }
+
+    const vaultPath = await getActiveVaultPath();
+    if (vaultPath) {
+      const file = await createVaultFile(vaultPath, name, folderId || null, content || "");
+      return NextResponse.json(file, { status: 201 });
     }
 
     // Ensure .md extension

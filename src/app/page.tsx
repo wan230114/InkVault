@@ -70,26 +70,12 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { parseImagesFromMarkdown } from "@/lib/markdown-assets";
 
 // Track active content for auto-save dependency
 function useActiveContent() {
   const activeContent = useEditorStore((s) => s.activeContent);
   return activeContent;
-}
-
-// Parse images from markdown content
-function parseImagesFromContent(content: string): Array<{ src: string; alt: string }> {
-  const images: Array<{ src: string; alt: string }> = [];
-  const imgRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
-  let match;
-  while ((match = imgRegex.exec(content)) !== null) {
-    images.push({ alt: match[1] || "", src: match[2] });
-  }
-  const htmlImgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*(?:alt=["']([^"']*)["'])?/gi;
-  while ((match = htmlImgRegex.exec(content)) !== null) {
-    images.push({ alt: match[2] || "", src: match[1] });
-  }
-  return images;
 }
 
 // Breadcrumb component
@@ -189,9 +175,20 @@ function useIsMobile() {
   return React.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
+const subscribeToClientMount = () => () => {};
+
+function useHasMounted() {
+  return React.useSyncExternalStore(
+    subscribeToClientMount,
+    () => true,
+    () => false
+  );
+}
+
 export default function HomePage() {
   const {
     fetchTree,
+    fetchVaults,
     viewMode,
     sidebarOpen,
     selectedFileId,
@@ -226,26 +223,34 @@ export default function HomePage() {
 
   const { theme, setTheme } = useTheme();
   const editorRef = useRef<HTMLTextAreaElement>(null);
-  const [mounted, setMounted] = useState(false);
+  const editorScrollRef = useRef<HTMLTextAreaElement | null>(null);
+  const previewScrollRef = useRef<HTMLDivElement | null>(null);
+  const mounted = useHasMounted();
   const isMobile = useIsMobile();
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   // On mobile, close sheet when a file is selected
   useEffect(() => {
     if (isMobile && selectedFileId) {
-      setMobileSheetOpen(false);
+      const frame = requestAnimationFrame(() => setMobileSheetOpen(false));
+      return () => cancelAnimationFrame(frame);
     }
   }, [selectedFileId, isMobile]);
-
-  // Fix hydration mismatch: wait until client mounts to render theme icon
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Apply editor theme CSS on mount
   useEffect(() => {
     applyThemeToCSS(editorTheme as any);
   }, [editorTheme]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const storedMode = localStorage.getItem("collabmd-editor-mode");
+      if (storedMode === "rich" || storedMode === "source") {
+        useEditorStore.getState().setEditorMode(storedMode);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   // Zen mode body class management
   useEffect(() => {
@@ -290,8 +295,18 @@ export default function HomePage() {
 
   // Initial data fetch
   useEffect(() => {
-    fetchTree();
+    const frame = requestAnimationFrame(() => {
+      void fetchTree();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [fetchTree]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      void fetchVaults();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fetchVaults]);
 
   // Dialog states
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
@@ -363,16 +378,7 @@ export default function HomePage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Track previous selectedFileId for fade animation
-  const [prevFileId, setPrevFileId] = useState<string | null>(null);
-  const [editorFadeKey, setEditorFadeKey] = useState(0);
-
-  useEffect(() => {
-    if (selectedFileId !== prevFileId) {
-      setEditorFadeKey((k) => k + 1);
-      setPrevFileId(selectedFileId);
-    }
-  }, [selectedFileId, prevFileId]);
+  const editorFadeKey = selectedFileId || "welcome";
 
   // Handlers
   const handleNewFile = useCallback(
@@ -600,13 +606,13 @@ export default function HomePage() {
 
   // Image click handler for lightbox
   const handleImageClick = useCallback((src: string, alt: string) => {
-    const allImages = parseImagesFromContent(activeContent);
+    const allImages = parseImagesFromMarkdown(activeContent, selectedFileId);
     const clickedIndex = allImages.findIndex((img) => img.src === src);
     setLightboxImages(allImages);
     setLightboxIndex(clickedIndex >= 0 ? clickedIndex : 0);
     setLightboxKey((prev) => prev + 1);
     setLightboxOpen(true);
-  }, [activeContent]);
+  }, [activeContent, selectedFileId]);
 
   // Toggle find/replace
   const toggleFindReplace = useCallback((mode?: "find" | "replace") => {
@@ -1057,7 +1063,7 @@ export default function HomePage() {
                 <PenLineIcon className="h-[18px] w-[18px] text-white" />
               </div>
               <h1 className="text-lg font-bold tracking-tight">
-                Collab<span className="text-emerald-500">MD</span>
+                Ink<span className="text-emerald-500">Vault</span>
               </h1>
             </div>
           </div>
@@ -1245,7 +1251,10 @@ export default function HomePage() {
                         {viewMode === "editor" && (
                           <div className="h-full min-h-0 flex-1 min-w-0 flex w-full editor-textarea animate-view-mode-enter">
                             <TypewriterMode>
-                              <MarkdownEditor onInsertLink={handleInsertLink} />
+                              <MarkdownEditor
+                                onInsertLink={handleInsertLink}
+                                editorScrollRef={editorScrollRef}
+                              />
                             </TypewriterMode>
                             {minimapVisible && viewMode === "editor" && <Minimap />}
                           </div>
@@ -1255,10 +1264,13 @@ export default function HomePage() {
                           <div className="h-full flex-1 flex relative">
                             <div className="flex-1 min-w-0 h-full animate-view-mode-enter">
                               <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
-                                <MarkdownPreview onImageClick={handleImageClick} />
+                                <MarkdownPreview
+                                  onImageClick={handleImageClick}
+                                  previewScrollRef={previewScrollRef}
+                                />
                               </PreviewContextMenu>
                             </div>
-                            {showToc && <TableOfContents />}
+                            {showToc && <TableOfContents previewScrollRef={previewScrollRef} />}
                           </div>
                         )}
                         {viewMode === "split" && !isMobile && (
@@ -1266,7 +1278,11 @@ export default function HomePage() {
                             <ResizablePanel defaultSize={50} minSize={15} maxSize={85}>
                               <div className="h-full min-h-0 w-full border-r-2 border-border/40 dark:border-foreground/8 editor-textarea animate-view-mode-enter flex">
                                 <TypewriterMode>
-                                  <MarkdownEditor onInsertLink={handleInsertLink} />
+                                  <MarkdownEditor
+                                    onInsertLink={handleInsertLink}
+                                    editorScrollRef={editorScrollRef}
+                                    previewScrollRef={previewScrollRef}
+                                  />
                                 </TypewriterMode>
                                 {minimapVisible && <Minimap />}
                               </div>
@@ -1276,10 +1292,14 @@ export default function HomePage() {
                               <div className="h-full flex border-l border-border/60">
                                 <div className="flex-1 min-w-0 h-full animate-view-mode-enter relative">
                                   <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
-                                    <MarkdownPreview onImageClick={handleImageClick} />
+                                    <MarkdownPreview
+                                      onImageClick={handleImageClick}
+                                      editorScrollRef={editorScrollRef}
+                                      previewScrollRef={previewScrollRef}
+                                    />
                                   </PreviewContextMenu>
                                 </div>
-                                {showToc && <TableOfContents />}
+                                {showToc && <TableOfContents previewScrollRef={previewScrollRef} />}
                               </div>
                             </ResizablePanel>
                           </ResizablePanelGroup>
@@ -1290,14 +1310,20 @@ export default function HomePage() {
                             {mobileActivePanel === "editor" ? (
                               <>
                                 <TypewriterMode>
-                                  <MarkdownEditor onInsertLink={handleInsertLink} />
+                                  <MarkdownEditor
+                                    onInsertLink={handleInsertLink}
+                                    editorScrollRef={editorScrollRef}
+                                  />
                                 </TypewriterMode>
                                 {minimapVisible && <Minimap />}
                               </>
                             ) : (
                               <div className="flex-1 min-w-0 h-full">
                                 <PreviewContextMenu onSearchInFiles={() => setSearchDialogOpen(true)}>
-                                  <MarkdownPreview onImageClick={handleImageClick} />
+                                  <MarkdownPreview
+                                    onImageClick={handleImageClick}
+                                    previewScrollRef={previewScrollRef}
+                                  />
                                 </PreviewContextMenu>
                               </div>
                             )}
@@ -1458,9 +1484,9 @@ export default function HomePage() {
       {!zenMode && (
         <footer className="mt-auto px-6 py-2.5 border-t border-border/40 bg-muted/20 dark:text-muted-foreground/70 shrink-0">
           <div className="flex items-center justify-center gap-2 text-[11px]">
-            <span className="font-semibold text-foreground/80">CollabMD</span>
+            <span className="font-semibold text-foreground/80">墨库 InkVault</span>
             <span className="text-border">&bull;</span>
-            <span className="text-muted-foreground/60">Online Markdown Editor with Smart Attachment Management</span>
+            <span className="text-muted-foreground/60">Local-first Markdown workspace with smart asset management</span>
           </div>
         </footer>
       )}

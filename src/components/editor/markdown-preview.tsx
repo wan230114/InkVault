@@ -11,6 +11,11 @@ import { CheckIcon, CopyIcon, ExternalLinkIcon, ArrowUpIcon } from "lucide-react
 import { cn } from "@/lib/utils";
 import MermaidRenderer from "@/components/editor/mermaid-renderer";
 import { isSyncing, syncScrollTo } from "@/lib/scroll-sync";
+import { resolveMarkdownImageSrc } from "@/lib/markdown-assets";
+import {
+  isMarkdownFileLinkHref,
+  resolveMarkdownFileLinkWithFallback,
+} from "@/lib/markdown-links";
 
 // Parse headings to generate IDs
 function useHeadingIds(content: string) {
@@ -122,6 +127,8 @@ function CodeBlock({
 
 interface MarkdownPreviewProps {
   onImageClick?: (src: string, alt: string) => void;
+  editorScrollRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
+  previewScrollRef?: React.MutableRefObject<HTMLDivElement | null>;
 }
 
 function parseImagesFromMarkdown(content: string): Array<{ src: string; alt: string }> {
@@ -142,12 +149,16 @@ function parseImagesFromMarkdown(content: string): Array<{ src: string; alt: str
 
 function MarkdownPreviewInner({
   content,
+  fileId,
   onScroll,
   onImageClick,
+  previewScrollRef,
 }: {
   content: string;
+  fileId: string | null;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onImageClick?: (src: string, alt: string) => void;
+  previewScrollRef?: React.MutableRefObject<HTMLDivElement | null>;
 }) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -156,6 +167,18 @@ function MarkdownPreviewInner({
   const [canScrollTop, setCanScrollTop] = React.useState(false);
   const [canScrollBottom, setCanScrollBottom] = React.useState(false);
   const previewRef = React.useRef<HTMLDivElement>(null);
+  const files = useEditorStore((state) => state.files);
+  const selectFile = useEditorStore((state) => state.selectFile);
+
+  const setPreviewRefs = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      previewRef.current = node;
+      if (previewScrollRef) {
+        previewScrollRef.current = node;
+      }
+    },
+    [previewScrollRef]
+  );
 
   const handleScrollInternal = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
@@ -171,6 +194,26 @@ function MarkdownPreviewInner({
       el.scrollTo({ top: 0, behavior: "smooth" });
     }
   }, []);
+
+  const handleLinkClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, href: unknown) => {
+      if (!isMarkdownFileLinkHref(href)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      void resolveMarkdownFileLinkWithFallback(href, fileId, files, async () => {
+        const res = await fetch("/api/files");
+        if (!res.ok) return [];
+        const latestFiles = await res.json();
+        return Array.isArray(latestFiles) ? latestFiles : [];
+      }).then((target) => {
+        if (target) {
+          void selectFile(target.fileId);
+        }
+      });
+    },
+    [fileId, files, selectFile]
+  );
 
   // Build reverse map: full heading text -> id
   const getHeadingId = useCallback(
@@ -228,7 +271,7 @@ function MarkdownPreviewInner({
           canScrollBottom ? "opacity-100" : "opacity-0"
         )}
       />
-      <div ref={previewRef} className="markdown-preview overflow-y-auto h-full p-6 md:p-8 lg:p-10" onScroll={handleScrollInternal}>
+      <div ref={setPreviewRefs} className="markdown-preview overflow-y-auto h-full p-6 md:p-8 lg:p-10" onScroll={handleScrollInternal}>
       <article className="prose prose-sm dark:prose-invert max-w-3xl mx-auto prose-headings:font-semibold prose-p:leading-7 prose-pre:p-0 prose-img:my-3">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
@@ -260,15 +303,16 @@ function MarkdownPreviewInner({
             },
             img(props: any) {
               const { src, alt, ...rest } = props;
+              const resolvedSrc = resolveMarkdownImageSrc(src, fileId);
               return (
                 <img
-                  src={src}
+                  src={resolvedSrc}
                   alt={alt || ""}
                   className="preview-img max-w-full rounded-lg border my-2 cursor-zoom-in"
                   loading="lazy"
                   onClick={(e) => {
                     e.preventDefault();
-                    onImageClick?.(src, alt || "");
+                    onImageClick?.(resolvedSrc, alt || "");
                   }}
                   {...rest}
                 />
@@ -328,6 +372,7 @@ function MarkdownPreviewInner({
                   target={isExternal ? "_blank" : undefined}
                   rel={isExternal ? "noopener noreferrer" : undefined}
                   {...rest}
+                  onClick={(e) => handleLinkClick(e, href)}
                 >
                   {children}
                   {isExternal && (
@@ -389,7 +434,11 @@ function MarkdownPreviewInner({
   );
 }
 
-export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) {
+export default function MarkdownPreview({
+  onImageClick,
+  editorScrollRef,
+  previewScrollRef,
+}: MarkdownPreviewProps) {
   const { activeContent, selectedFileId, syncScroll } = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -398,7 +447,7 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
     (e: React.UIEvent<HTMLDivElement>) => {
       if (!syncScroll || isSyncing()) return;
 
-      const editor = document.querySelector(".editor-textarea textarea") as HTMLTextAreaElement | null;
+      const editor = editorScrollRef?.current;
       const preview = e.currentTarget;
       if (!editor || !preview) {
         return;
@@ -406,7 +455,7 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
 
       syncScrollTo(preview, editor);
     },
-    [syncScroll]
+    [editorScrollRef, syncScroll]
   );
 
   if (!selectedFileId) {
@@ -434,7 +483,13 @@ export default function MarkdownPreview({ onImageClick }: MarkdownPreviewProps) 
 
   return (
     <div ref={containerRef} className="h-full">
-      <MarkdownPreviewInner content={activeContent} onScroll={handleScroll} onImageClick={onImageClick} />
+      <MarkdownPreviewInner
+        content={activeContent}
+        fileId={selectedFileId}
+        onScroll={handleScroll}
+        onImageClick={onImageClick}
+        previewScrollRef={previewScrollRef}
+      />
     </div>
   );
 }

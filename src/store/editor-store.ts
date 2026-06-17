@@ -48,6 +48,8 @@ interface EditorState {
   files: FileInfo[];
   selectedFileId: string | null;
   expandedFolders: Set<string>;
+  vaultPath: string | null;
+  recentVaultPaths: string[];
 
   // Editor
   activeContent: string;
@@ -86,6 +88,8 @@ interface EditorState {
 
   // Actions
   fetchTree: () => Promise<void>;
+  fetchVaults: () => Promise<void>;
+  openVault: (path: string | null) => Promise<void>;
   selectFile: (id: string | null) => Promise<void>;
   saveContent: () => Promise<void>;
   setActiveContent: (content: string) => void;
@@ -101,6 +105,7 @@ interface EditorState {
   moveFolder: (id: string, parentId: string | null) => Promise<void>;
   uploadAttachment: (fileId: string, file: File) => Promise<string | null>;
   toggleFolder: (id: string) => void;
+  expandFolderPath: (id: string) => void;
   setSidebarOpen: (open: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
   setEditorMode: (mode: EditorMode) => void;
@@ -135,11 +140,22 @@ interface EditorState {
   clearNotifications: () => void;
 }
 
+function findFolderPath(folders: FolderNode[], targetId: string): string[] {
+  for (const folder of folders) {
+    if (folder.id === targetId) return [folder.id];
+    const childPath = findFolderPath(folder.children, targetId);
+    if (childPath.length > 0) return [folder.id, ...childPath];
+  }
+  return [];
+}
+
 export const useEditorStore = create<EditorState>((set, get) => ({
   folders: [],
   files: [],
   selectedFileId: null,
   expandedFolders: new Set<string>(),
+  vaultPath: null,
+  recentVaultPaths: [],
   activeContent: "",
   savedContent: "",
   isDirty: false,
@@ -151,7 +167,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   renamingId: null,
   sidebarOpen: true,
   viewMode: "split",
-  editorMode: typeof window !== 'undefined' ? (localStorage.getItem('collabmd-editor-mode') as EditorMode || 'rich') : 'rich',
+  editorMode: "rich",
   syncScroll: true,
   tocVisible: true,
   zenMode: false,
@@ -176,11 +192,65 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         fetch("/api/folders"),
         fetch("/api/files"),
       ]);
+      if (!foldersRes.ok || !filesRes.ok) {
+        throw new Error(
+          `Failed to fetch tree: folders ${foldersRes.status}, files ${filesRes.status}`
+        );
+      }
       const folders = await foldersRes.json();
       const files = await filesRes.json();
-      set({ folders, files });
+      const nextFolders = Array.isArray(folders) ? folders : [];
+      const nextFiles = Array.isArray(files) ? files : [];
+      set({
+        folders: nextFolders,
+        files: nextFiles,
+      });
     } catch (error) {
       console.error("Failed to fetch tree:", error);
+      set({ folders: [], files: [] });
+    }
+  },
+
+  fetchVaults: async () => {
+    try {
+      const res = await fetch("/api/vaults");
+      if (!res.ok) throw new Error(`Failed to fetch vaults: ${res.status}`);
+      const data = await res.json();
+      set({
+        vaultPath: typeof data.activePath === "string" ? data.activePath : null,
+        recentVaultPaths: Array.isArray(data.recentPaths) ? data.recentPaths : [],
+      });
+    } catch (error) {
+      console.error("Failed to fetch vaults:", error);
+    }
+  },
+
+  openVault: async (vaultPath: string | null) => {
+    try {
+      const res = await fetch("/api/vaults", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: vaultPath }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to open vault");
+      }
+      set({
+        vaultPath: typeof data.activePath === "string" ? data.activePath : null,
+        recentVaultPaths: Array.isArray(data.recentPaths) ? data.recentPaths : [],
+        selectedFileId: null,
+        openFiles: [],
+        activeContent: "",
+        savedContent: "",
+        isDirty: false,
+        unsavedFiles: new Set<string>(),
+        expandedFolders: new Set<string>(),
+      });
+      await get().fetchTree();
+    } catch (error) {
+      console.error("Failed to open vault:", error);
+      throw error;
     }
   },
 
@@ -295,7 +365,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       await get().fetchTree();
       // Expand the parent folder
       if (parentId) {
-        get().toggleFolder(parentId);
+        get().expandFolderPath(parentId);
       }
       return folder;
     } catch (error) {
@@ -488,6 +558,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       newExpanded.add(id);
     }
     set({ expandedFolders: newExpanded });
+  },
+
+  expandFolderPath: (id: string) => {
+    const state = get();
+    const path = findFolderPath(state.folders, id);
+    const expandedFolders = new Set(state.expandedFolders);
+    path.forEach((folderId) => expandedFolders.add(folderId));
+    set({ expandedFolders });
   },
 
   setCursorPosition: (pos: CursorPosition) => set({ cursorPosition: pos }),

@@ -56,7 +56,7 @@ export function syncScrollTo(
   // Acquire lock BEFORE setting scrollTop so the scroll event
   // that fires synchronously (or in the next microtask) is suppressed.
   _locked = true;
-  targetEl.scrollTop = targetTop;
+  targetEl.scrollTo({ top: targetTop, behavior: "auto" });
 
   // Release lock after a short delay to absorb any deferred scroll events
   _timer = setTimeout(() => {

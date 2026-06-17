@@ -11,7 +11,11 @@ interface TocHeading {
   text: string;
 }
 
-export default function TableOfContents() {
+interface TableOfContentsProps {
+  previewScrollRef?: React.MutableRefObject<HTMLDivElement | null>;
+}
+
+export default function TableOfContents({ previewScrollRef }: TableOfContentsProps) {
   const { activeContent, tocVisible, setTocVisible } = useEditorStore();
   const [activeId, setActiveId] = useState<string>("");
   const [collapsed, setCollapsed] = useState(false);
@@ -46,8 +50,7 @@ export default function TableOfContents() {
       observerRef.current.disconnect();
     }
 
-    // Find all headings in the preview
-    const previewEl = document.querySelector(".markdown-preview");
+    const previewEl = previewScrollRef?.current;
     if (!previewEl || headings.length === 0) return;
 
     const headingElements = previewEl.querySelectorAll("h1, h2, h3, h4, h5, h6");
@@ -85,11 +88,11 @@ export default function TableOfContents() {
     return () => {
       observer.disconnect();
     };
-  }, [headings, activeContent]);
+  }, [headings, activeContent, previewScrollRef]);
 
   const scrollToHeading = useCallback(
     (id: string) => {
-      const previewEl = document.querySelector(".markdown-preview");
+      const previewEl = previewScrollRef?.current;
       if (!previewEl) return;
 
       // Ensure heading has the id
@@ -100,12 +103,12 @@ export default function TableOfContents() {
         }
       });
 
-      const target = document.getElementById(id);
+      const target = Array.from(headingsInPreview).find((el) => el.id === id);
       if (target) {
         target.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     },
-    [headings]
+    [headings, previewScrollRef]
   );
 
   if (headings.length === 0) return null;

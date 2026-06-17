@@ -8,9 +8,15 @@ import { isSyncing, syncScrollTo } from "@/lib/scroll-sync";
 
 interface MarkdownEditorProps {
   onInsertLink: (link: string) => void;
+  editorScrollRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
+  previewScrollRef?: React.MutableRefObject<HTMLDivElement | null>;
 }
 
-export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
+export default function MarkdownEditor({
+  onInsertLink,
+  editorScrollRef,
+  previewScrollRef,
+}: MarkdownEditorProps) {
   const {
     activeContent,
     setActiveContent,
@@ -27,6 +33,17 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
   const [activeLine, setActiveLine] = useState(1);
   const [floatingPos, setFloatingPos] = useState<{ x: number; y: number } | null>(null);
   const editorWrapperRef = useRef<HTMLDivElement>(null);
+
+  const setTextareaRef = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      textareaRef.current = node;
+      if (editorScrollRef) {
+        editorScrollRef.current = node;
+      }
+    },
+    [editorScrollRef]
+  );
+
   // Sync scroll between editor and line numbers + preview
   const handleScroll = useCallback(() => {
     // Always sync line numbers regardless of sync lock
@@ -42,11 +59,33 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
     const editor = textareaRef.current;
     if (!editor) return;
 
-    const previewEl = document.querySelector(".markdown-preview") as HTMLDivElement | null;
+    const previewEl = previewScrollRef?.current;
     if (previewEl) {
       syncScrollTo(editor, previewEl);
     }
-  }, [syncScroll]);
+  }, [previewScrollRef, syncScroll]);
+
+  const handleWheel = useCallback((e: React.WheelEvent<HTMLTextAreaElement>) => {
+    const textarea = textareaRef.current;
+    if (!textarea || e.deltaY === 0) return;
+
+    const canScroll =
+      textarea.scrollHeight > textarea.clientHeight ||
+      textarea.scrollWidth > textarea.clientWidth;
+    if (!canScroll) return;
+
+    const previousTop = textarea.scrollTop;
+    const previousLeft = textarea.scrollLeft;
+    textarea.scrollTop += e.deltaY;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      textarea.scrollLeft += e.deltaX;
+    }
+
+    if (textarea.scrollTop !== previousTop || textarea.scrollLeft !== previousLeft) {
+      e.preventDefault();
+      handleScroll();
+    }
+  }, [handleScroll]);
 
   // Track cursor position and selection
   const updateCursorInfo = useCallback(() => {
@@ -344,7 +383,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
 
       {/* Editor */}
       <textarea
-        ref={textareaRef}
+        ref={setTextareaRef}
         value={activeContent}
         onChange={handleChange}
         onSelect={handleSelect}
@@ -354,6 +393,7 @@ export default function MarkdownEditor({ onInsertLink }: MarkdownEditorProps) {
         onPaste={handlePaste}
         onDrop={handleDrop}
         onKeyDown={handleKeyDown}
+        onWheel={handleWheel}
         className={cn(
           "flex-1 min-w-0 min-h-0 h-full w-full resize-none bg-transparent font-mono focus:outline-none border-none overflow-y-auto",
           "placeholder:text-muted-foreground/50",

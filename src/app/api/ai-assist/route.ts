@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     const { createLLM } = await import("z-ai-web-dev-sdk");
     const llm = createLLM();
 
-    const systemPrompt = `You are a helpful AI writing assistant integrated into a markdown editor called CollabMD. 
+    const systemPrompt = `You are a helpful AI writing assistant integrated into a markdown editor called InkVault.
 You help users improve their writing, summarize documents, generate outlines, and answer questions about their content.
 Always respond with clean, well-formatted markdown when appropriate.
 Be concise and practical in your responses.

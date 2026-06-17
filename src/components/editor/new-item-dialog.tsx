@@ -68,14 +68,18 @@ export default function NewItemDialog({
 
   useEffect(() => {
     if (open) {
-      setName("");
-      setFolderId(defaultFolderId ?? null);
+      const frame = requestAnimationFrame(() => {
+        setName("");
+        setFolderId(defaultFolderId ?? null);
+      });
+      return () => cancelAnimationFrame(frame);
     }
   }, [open, defaultFolderId]);
 
   useEffect(() => {
     if (open && inputRef.current) {
-      inputRef.current.focus();
+      const frame = requestAnimationFrame(() => inputRef.current?.focus());
+      return () => cancelAnimationFrame(frame);
     }
   }, [open]);
 

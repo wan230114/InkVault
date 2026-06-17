@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { buildVaultTree, createVaultFolder, getActiveVaultPath } from "@/lib/vault";
 
 // Helper to build folder tree
 async function getFolderTree() {
@@ -31,6 +32,12 @@ function buildTree(folders: Awaited<ReturnType<typeof getFolderTree>>): any[] {
 
 export async function GET() {
   try {
+    const vaultPath = await getActiveVaultPath();
+    if (vaultPath) {
+      const { folders } = await buildVaultTree(vaultPath);
+      return NextResponse.json(folders);
+    }
+
     const folders = await getFolderTree();
     const tree = buildTree(folders);
     return NextResponse.json(tree);
@@ -47,6 +54,12 @@ export async function POST(request: Request) {
 
     if (!name || typeof name !== "string") {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    }
+
+    const vaultPath = await getActiveVaultPath();
+    if (vaultPath) {
+      const folder = await createVaultFolder(vaultPath, name, parentId || null);
+      return NextResponse.json(folder, { status: 201 });
     }
 
     const folder = await db.folder.create({

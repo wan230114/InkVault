@@ -1,5 +1,14 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { promises as fs } from "fs";
+import path from "path";
+import {
+  decodeVaultId,
+  encodeVaultId,
+  getActiveVaultPath,
+  isVaultId,
+  resolveVaultPath,
+} from "@/lib/vault";
 
 export async function PUT(
   request: Request,
@@ -12,6 +21,27 @@ export async function PUT(
 
     if (!name || typeof name !== "string") {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    }
+
+    const vaultPath = await getActiveVaultPath();
+    if (vaultPath && isVaultId(id)) {
+      const relative = decodeVaultId(id, "folder");
+      if (!relative) {
+        return NextResponse.json({ error: "Folder not found" }, { status: 404 });
+      }
+      const currentPath = resolveVaultPath(vaultPath, relative);
+      const targetPath = resolveVaultPath(vaultPath, path.join(path.relative(vaultPath, path.dirname(currentPath)), name));
+      await fs.rename(currentPath, targetPath);
+      const stat = await fs.stat(targetPath);
+      const newRelative = path.relative(vaultPath, targetPath).split(path.sep).join("/");
+      return NextResponse.json({
+        id: encodeVaultId("folder", newRelative),
+        name,
+        parentId: null,
+        children: [],
+        createdAt: stat.birthtime.toISOString(),
+        updatedAt: stat.mtime.toISOString(),
+      });
     }
 
     const folder = await db.folder.update({
@@ -32,6 +62,16 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+
+    const vaultPath = await getActiveVaultPath();
+    if (vaultPath && isVaultId(id)) {
+      const relative = decodeVaultId(id, "folder");
+      if (!relative) {
+        return NextResponse.json({ error: "Folder not found" }, { status: 404 });
+      }
+      await fs.rm(resolveVaultPath(vaultPath, relative), { recursive: true, force: true });
+      return NextResponse.json({ success: true });
+    }
 
     // Get all files in this folder (recursively)
     const getAllFilesInFolder = async (folderId: string): Promise<string[]> => {
@@ -59,11 +99,11 @@ export async function DELETE(
       });
       for (const att of attachments) {
         try {
-          const fs = await import("fs");
-          const path = await import("path");
-          const fullPath = path.join(process.cwd(), "public", att.filePath);
-          if (fs.existsSync(fullPath)) {
-            fs.unlinkSync(fullPath);
+          const fsModule = await import("fs");
+          const pathModule = await import("path");
+          const fullPath = pathModule.join(process.cwd(), "public", att.filePath);
+          if (fsModule.existsSync(fullPath)) {
+            fsModule.unlinkSync(fullPath);
           }
         } catch (e) {
           console.warn("Could not delete attachment file:", e);

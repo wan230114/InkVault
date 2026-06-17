@@ -62,9 +62,12 @@ export default function SearchDialog({ open, onOpenChange }: SearchDialogProps) 
 
   useEffect(() => {
     if (!open) {
-      setQuery("");
-      setResults([]);
-      setSearched(false);
+      const frame = requestAnimationFrame(() => {
+        setQuery("");
+        setResults([]);
+        setSearched(false);
+      });
+      return () => cancelAnimationFrame(frame);
     }
   }, [open]);
 

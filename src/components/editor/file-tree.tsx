@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useEditorStore } from "@/store/editor-store";
+import type { FileInfo, FolderNode } from "@/store/editor-store";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -10,12 +11,32 @@ import {
   ContextMenuTrigger,
   ContextMenuShortcut,
 } from "@/components/ui/context-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   FolderIcon,
   FolderOpenIcon,
   FileTextIcon,
   ChevronRightIcon,
+  CheckIcon,
+  DatabaseIcon,
+  HardDriveIcon,
   PlusIcon,
   SearchIcon,
   FileIcon,
@@ -29,13 +50,34 @@ import { cn } from "@/lib/utils";
 import { hashTagColor } from "@/components/editor/file-tags-dialog";
 
 interface FolderItemProps {
-  folder: ReturnType<typeof useEditorStore.getState>["folders"][number];
+  folder: FolderNode;
   depth: number;
-  onNewFile: (folderId: string | null) => void;
-  onNewFolder: (folderId: string | null) => void;
+  onNewFile: (folderId: string | null, name?: string) => void;
+  onNewFolder: (folderId: string | null, name?: string) => void;
   onRename: (id: string, name: string, type: "file" | "folder") => void;
   onDelete: (id: string, type: "file" | "folder") => void;
   onMove: (id: string, type: "file" | "folder") => void;
+  onManageTags?: (id: string) => void;
+}
+
+const fileTreeNameCollator = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base",
+});
+
+function sortByName<T extends { name: string }>(items: readonly T[]) {
+  return [...items].sort((a, b) => fileTreeNameCollator.compare(a.name, b.name));
+}
+
+function sortFoldersByName(folders: readonly FolderNode[]): FolderNode[] {
+  return sortByName(folders).map((folder) => ({
+    ...folder,
+    children: sortFoldersByName(folder.children),
+  }));
+}
+
+function sortFilesByName(files: readonly FileInfo[]) {
+  return sortByName(files);
 }
 
 function FolderItem({
@@ -46,6 +88,7 @@ function FolderItem({
   onRename,
   onDelete,
   onMove,
+  onManageTags,
 }: FolderItemProps) {
   const {
     selectedFileId,
@@ -60,7 +103,11 @@ function FolderItem({
   const renameRef = useRef<HTMLInputElement>(null);
 
   const isExpanded = expandedFolders.has(folder.id);
-  const folderFiles = files.filter((f) => f.folderId === folder.id);
+  const folderFiles = useMemo(
+    () => sortFilesByName(files.filter((f) => f.folderId === folder.id)),
+    [files, folder.id]
+  );
+  const showFolderContents = isExpanded;
 
   useEffect(() => {
     if (isRenaming && renameRef.current) {
@@ -88,12 +135,21 @@ function FolderItem({
             style={{ paddingLeft: `${depth * 12 + 8}px` }}
             onClick={() => toggleFolder(folder.id)}
           >
-            <ChevronRightIcon
-              className={cn(
-                "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200",
-                isExpanded && "rotate-90"
-              )}
-            />
+            <button
+              className="h-4 w-4 shrink-0 rounded-sm flex items-center justify-center text-muted-foreground hover:bg-accent"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleFolder(folder.id);
+              }}
+              title={isExpanded ? "Collapse folder" : "Expand folder"}
+            >
+              <ChevronRightIcon
+                className={cn(
+                  "h-3.5 w-3.5 transition-transform duration-200",
+                  isExpanded && "rotate-90"
+                )}
+              />
+            </button>
             {isExpanded ? (
               <FolderOpenIcon className="h-4 w-4 shrink-0 text-amber-500" />
             ) : (
@@ -148,7 +204,7 @@ function FolderItem({
         </ContextMenuContent>
       </ContextMenu>
 
-      {isExpanded && (
+      {showFolderContents && (
         <div>
           {folder.children.map((child) => (
             <FolderItem
@@ -160,6 +216,7 @@ function FolderItem({
               onRename={onRename}
               onDelete={onDelete}
               onMove={onMove}
+              onManageTags={onManageTags}
             />
           ))}
           {folderFiles.map((file) => (
@@ -170,6 +227,7 @@ function FolderItem({
               onRename={onRename}
               onDelete={onDelete}
               onMove={onMove}
+              onManageTags={onManageTags}
             />
           ))}
         </div>
@@ -186,7 +244,7 @@ function FileItem({
   onMove,
   onManageTags,
 }: {
-  file: ReturnType<typeof useEditorStore.getState>["files"][number];
+  file: FileInfo;
   depth: number;
   onRename: (id: string, name: string, type: "file" | "folder") => void;
   onDelete: (id: string, type: "file" | "folder") => void;
@@ -405,6 +463,11 @@ function AssetTreeItem({
   );
 }
 
+function getVaultDisplayName(vaultPath: string | null) {
+  if (!vaultPath) return "Internal Library";
+  return vaultPath.split(/[\\/]/).filter(Boolean).at(-1) || vaultPath;
+}
+
 export default function FileTree({
   onNewFile,
   onNewFolder,
@@ -413,20 +476,34 @@ export default function FileTree({
   onMove,
   onManageTags,
 }: {
-  onNewFile: (folderId: string | null) => void;
-  onNewFolder: (folderId: string | null) => void;
+  onNewFile: (folderId: string | null, name?: string) => void;
+  onNewFolder: (folderId: string | null, name?: string) => void;
   onRename: (id: string, name: string, type: "file" | "folder") => void;
   onDelete: (id: string, type: "file" | "folder") => void;
   onMove: (id: string, type: "file" | "folder") => void;
   onManageTags?: (id: string) => void;
 }) {
-  const { folders, files, fetchTree, starredFiles, fileTags } = useEditorStore();
+  const {
+    folders,
+    files,
+    fetchTree,
+    fetchVaults,
+    starredFiles,
+    fileTags,
+    vaultPath,
+    recentVaultPaths,
+    openVault,
+  } = useEditorStore();
   const [search, setSearch] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [createType, setCreateType] = useState<"file" | "folder">("file");
   const [createValue, setCreateValue] = useState("");
   const createRef = useRef<HTMLInputElement>(null);
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
+  const [vaultDialogOpen, setVaultDialogOpen] = useState(false);
+  const [vaultPathInput, setVaultPathInput] = useState("");
+  const [vaultError, setVaultError] = useState<string | null>(null);
+  const [vaultOpening, setVaultOpening] = useState(false);
 
   // Asset tree state
   const [assets, setAssets] = useState<AssetItem[]>([]);
@@ -457,6 +534,10 @@ export default function FileTree({
     fetchTree();
   }, [fetchTree]);
 
+  useEffect(() => {
+    fetchVaults();
+  }, [fetchVaults]);
+
   // Fetch assets tree
   const fetchAssets = useCallback(async () => {
     setAssetsLoading(true);
@@ -474,13 +555,19 @@ export default function FileTree({
   }, []);
 
   useEffect(() => {
-    fetchAssets();
+    const frame = requestAnimationFrame(() => {
+      void fetchAssets();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [fetchAssets]);
 
   // Re-fetch assets when files change (uploads/deletes)
   useEffect(() => {
     if (files.length > 0) {
-      fetchAssets();
+      const frame = requestAnimationFrame(() => {
+        void fetchAssets();
+      });
+      return () => cancelAnimationFrame(frame);
     }
   }, [files.length, fetchAssets]);
 
@@ -502,8 +589,16 @@ export default function FileTree({
     }
   }, [isCreating]);
 
-  const rootFolders = folders;
-  const rootFiles = files.filter((f) => !f.folderId);
+  const rootFolders = useMemo(() => sortFoldersByName(folders), [folders]);
+  const rootFiles = useMemo(
+    () => sortFilesByName(files.filter((f) => !f.folderId)),
+    [files]
+  );
+  const vaultName = getVaultDisplayName(vaultPath);
+  const uniqueRecentVaultPaths = useMemo(
+    () => Array.from(new Set(recentVaultPaths)).filter(Boolean),
+    [recentVaultPaths]
+  );
 
   // Starred files sorted alphabetically
   const starredFilesList = useMemo(() => {
@@ -512,6 +607,7 @@ export default function FileTree({
       .filter(Boolean)
       .sort((a, b) => (a!.name.localeCompare(b!.name)));
   }, [starredFiles, files]);
+  const showFavorites = starredFilesList.length > 0 && !search;
 
   // Simple filter (also applies tag filter)
   const filterItems = (items: typeof folders | typeof files) => {
@@ -534,9 +630,9 @@ export default function FileTree({
   const handleCreateSubmit = useCallback(() => {
     if (createValue.trim()) {
       if (createType === "file") {
-        onNewFile(null);
+        onNewFile(null, createValue.trim());
       } else {
-        onNewFolder(null);
+        onNewFolder(null, createValue.trim());
       }
     }
     setIsCreating(false);
@@ -547,6 +643,25 @@ export default function FileTree({
     setCreateType(type);
     setIsCreating(true);
     setCreateValue("");
+  };
+
+  const openVaultDialog = () => {
+    setVaultPathInput(vaultPath || "");
+    setVaultError(null);
+    setVaultDialogOpen(true);
+  };
+
+  const handleOpenVault = async (path: string | null) => {
+    setVaultOpening(true);
+    setVaultError(null);
+    try {
+      await openVault(path);
+      setVaultDialogOpen(false);
+    } catch (error) {
+      setVaultError(error instanceof Error ? error.message : "Failed to open vault");
+    } finally {
+      setVaultOpening(false);
+    }
   };
 
   return (
@@ -676,7 +791,7 @@ export default function FileTree({
       {/* Tree */}
       <div className="flex-1 overflow-y-auto px-1 pb-2">
         {/* Favorites section */}
-        {starredFilesList.length > 0 && !search && (
+        {showFavorites && (
           <div className="mb-1">
             <div className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider">
               <StarIcon className="h-3.5 w-3.5 text-amber-400 fill-current" />
@@ -699,7 +814,7 @@ export default function FileTree({
           </div>
         )}
 
-        {rootFolders.length === 0 && rootFiles.length === 0 && !search && starredFilesList.length === 0 && (
+        {rootFolders.length === 0 && rootFiles.length === 0 && !search && !showFavorites && (
           <div className="text-center py-8 text-muted-foreground text-sm">
             <FileTextIcon className="h-8 w-8 mx-auto mb-2 opacity-40 animate-float" />
             <p>No files yet</p>
@@ -718,6 +833,7 @@ export default function FileTree({
             onRename={onRename}
             onDelete={onDelete}
             onMove={onMove}
+            onManageTags={onManageTags}
           />
         ))}
         {filterItems(rootFiles).map((file) => (
@@ -792,6 +908,163 @@ export default function FileTree({
           </div>
         )}
       </div>
+
+      {/* Vault switcher */}
+      <div className="border-t border-border/60 p-2 bg-sidebar/95">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className="flex w-full items-center gap-2 rounded-md border border-border/60 bg-background/60 px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent/60"
+              title="Switch project"
+            >
+              {vaultPath ? (
+                <HardDriveIcon className="h-4 w-4 shrink-0 text-emerald-500" />
+              ) : (
+                <DatabaseIcon className="h-4 w-4 shrink-0 text-emerald-500" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-foreground">{vaultName}</span>
+                <span className="block truncate text-[10px] text-muted-foreground">
+                  {vaultPath || "Internal database library"}
+                </span>
+              </span>
+              <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 -rotate-90 text-muted-foreground" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="top"
+            align="start"
+            sideOffset={8}
+            className="w-[--radix-dropdown-menu-trigger-width] min-w-72 p-1"
+          >
+            <DropdownMenuLabel className="px-2 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+              Projects
+            </DropdownMenuLabel>
+            <DropdownMenuItem
+              className="gap-2"
+              disabled={vaultOpening}
+              onClick={() => void handleOpenVault(null)}
+            >
+              <DatabaseIcon className="h-4 w-4 shrink-0 text-emerald-500" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">Internal Library</span>
+                <span className="block truncate text-[10px] text-muted-foreground">
+                  Database library
+                </span>
+              </span>
+              {!vaultPath && <CheckIcon className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
+            </DropdownMenuItem>
+
+            {uniqueRecentVaultPaths.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="px-2 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Recent
+                </DropdownMenuLabel>
+                {uniqueRecentVaultPaths.map((recentPath) => (
+                  <DropdownMenuItem
+                    key={recentPath}
+                    className="gap-2"
+                    disabled={vaultOpening}
+                    onClick={() => void handleOpenVault(recentPath)}
+                  >
+                    <HardDriveIcon className="h-4 w-4 shrink-0 text-emerald-500" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{getVaultDisplayName(recentPath)}</span>
+                      <span className="block truncate text-[10px] text-muted-foreground">
+                        {recentPath}
+                      </span>
+                    </span>
+                    {vaultPath === recentPath && (
+                      <CheckIcon className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
+
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="gap-2"
+              disabled={vaultOpening}
+              onClick={openVaultDialog}
+            >
+              <PlusIcon className="h-4 w-4 shrink-0 text-emerald-500" />
+              Open Other Project...
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <Dialog open={vaultDialogOpen} onOpenChange={setVaultDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Open project folder</DialogTitle>
+            <DialogDescription>
+              Use an absolute folder path from this computer.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <Input
+              value={vaultPathInput}
+              onChange={(e) => setVaultPathInput(e.target.value)}
+              placeholder="/Users/chenjun/Documents/Notes"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && vaultPathInput.trim()) {
+                  void handleOpenVault(vaultPathInput.trim());
+                }
+              }}
+            />
+            {vaultError && (
+              <p className="text-xs text-destructive">{vaultError}</p>
+            )}
+            <div className="space-y-1.5">
+              <Button
+                type="button"
+                variant={!vaultPath ? "default" : "outline"}
+                className="w-full justify-start"
+                disabled={vaultOpening}
+                onClick={() => void handleOpenVault(null)}
+              >
+                <DatabaseIcon className="h-4 w-4" />
+                Internal Library
+              </Button>
+              {uniqueRecentVaultPaths.map((recentPath) => (
+                <Button
+                  key={recentPath}
+                  type="button"
+                  variant={vaultPath === recentPath ? "default" : "outline"}
+                  className="w-full justify-start min-w-0"
+                  disabled={vaultOpening}
+                  onClick={() => void handleOpenVault(recentPath)}
+                >
+                  <HardDriveIcon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{recentPath}</span>
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setVaultDialogOpen(false)}
+              disabled={vaultOpening}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={vaultOpening || !vaultPathInput.trim()}
+              onClick={() => void handleOpenVault(vaultPathInput.trim())}
+            >
+              Open Folder
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

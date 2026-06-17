@@ -269,10 +269,13 @@ export default function VersionHistory({
 
   useEffect(() => {
     if (open) {
-      fetchRevisions(timeFilter, 0, false);
-      setPreviewRevision(null);
-      setDiffRevision(null);
-      setCompareMode(false);
+      const frame = requestAnimationFrame(() => {
+        void fetchRevisions(timeFilter, 0, false);
+        setPreviewRevision(null);
+        setDiffRevision(null);
+        setCompareMode(false);
+      });
+      return () => cancelAnimationFrame(frame);
     }
   }, [open, timeFilter, fetchRevisions]);
 

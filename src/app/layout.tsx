@@ -15,9 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CollabMD - Online Markdown Editor",
+  title: "InkVault - Local Markdown Workspace",
   description:
-    "A comprehensive online markdown editor with smart attachment management, folder organization, and live preview.",
+    "墨库 InkVault is a local-first Markdown workspace with vault switching, rich editing, live preview, and smart asset handling.",
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
   },
